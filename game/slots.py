@@ -188,6 +188,29 @@ def draw_grid(weights: tuple[float, ...], count: int = CELLS) -> list[str]:
     return random.choices(GRID_KEYS, weights=weights, k=count)
 
 
+def forced_grid(weights: tuple[float, ...], symbol: str, count: int) -> list[str]:
+    """A test grid holding exactly ``count`` copies of ``symbol``.
+
+    Only the beta outcome tester calls this. The remaining cells are drawn
+    from the normal distribution with ``symbol`` excluded, so the requested
+    count is exact — which matters most for the scatter tiers. Cascades and
+    the bonus then behave exactly as they would on a real spin.
+    """
+    count = max(0, min(CELLS, int(count)))
+    # Forcing a scatter should give an exact scatter tier, so both scatter
+    # symbols are held out of the fill; every other symbol is held out alone.
+    excluded = {SCATTER_KEY, TRIGGER_KEY} if symbol in (SCATTER_KEY, TRIGGER_KEY) else {symbol}
+    pool = [(key, weight) for key, weight in zip(GRID_KEYS, weights) if key not in excluded]
+    if not pool:                       # a single-symbol game would be a bug
+        pool = list(zip(GRID_KEYS, weights))
+    keys = [key for key, _ in pool]
+    odds = [weight for _, weight in pool]
+    grid = random.choices(keys, weights=odds, k=CELLS - count)
+    grid.extend([symbol] * count)
+    random.shuffle(grid)
+    return grid
+
+
 # --------------------------------------------------------------------------- #
 # Modes
 # --------------------------------------------------------------------------- #
@@ -458,9 +481,12 @@ def play_feature(stake: float, weights: tuple[float, ...], trigger_count: int,
 # One paid spin
 # --------------------------------------------------------------------------- #
 
-def spin(mode: Mode, stake: float) -> dict:
+def spin(mode: Mode, stake: float, forced: dict | None = None) -> dict:
     weights = mode.weights
-    base_grid = draw_grid(weights)
+    if forced:
+        base_grid = forced_grid(weights, forced["symbol"], forced["count"])
+    else:
+        base_grid = draw_grid(weights)
     base = resolve_chain(base_grid, stake, weights)
 
     feature = None

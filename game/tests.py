@@ -3,7 +3,7 @@ import re
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from . import slots, wallet
@@ -38,6 +38,30 @@ class SlotEngineTests(SimpleTestCase):
 
         self.assertGreaterEqual(stats["profit_rate"], 0)
         self.assertLessEqual(stats["profit_rate"], stats["hit_rate"])
+
+    def test_forced_grid_holds_the_requested_symbol_count(self):
+        grid = slots.forced_grid(slots.MODES[0].weights, "phoenix_feather", 12)
+
+        self.assertEqual(len(grid), slots.CELLS)
+        self.assertEqual(grid.count("phoenix_feather"), 12)
+
+    def test_forced_grid_keeps_scatter_tiers_exact(self):
+        grid = slots.forced_grid(slots.MODES[0].weights, "dao_emblem", 4)
+
+        self.assertEqual(slots.scatter_count(grid), 4)
+
+        lightning = slots.forced_grid(slots.MODES[0].weights, "heavenly_tribulation", 5)
+        self.assertEqual(slots.scatter_count(lightning), 5)
+
+    def test_forced_grid_clamps_impossible_counts(self):
+        self.assertEqual(
+            slots.forced_grid(slots.MODES[0].weights, "dao_emblem", 99).count("dao_emblem"),
+            slots.CELLS,
+        )
+        self.assertEqual(
+            slots.forced_grid(slots.MODES[0].weights, "dao_emblem", -3).count("dao_emblem"),
+            0,
+        )
 
 
 class SpinFlowTests(TestCase):
@@ -177,3 +201,42 @@ class SpinFlowTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 400)
                 self.assertFalse(response.json()["ok"])
+
+    @override_settings(BETA_TOOLS=True)
+    def test_forced_spin_plays_the_requested_symbol(self):
+        response = self.client.post(
+            reverse("game:spin"),
+            data=json.dumps({
+                "mode": "green-lotus",
+                "stake": 10,
+                "force": {"symbol": "spirit_leaf", "count": 8},
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["ok"])
+        self.assertTrue(payload["forced"])
+        self.assertEqual(payload["steps"][0]["grid"].count("spirit_leaf"), 8)
+        self.assertIn(
+            "(test)",
+            Transaction.objects.filter(
+                player=self.player, kind=Transaction.Kind.STAKE).get().note,
+        )
+
+    @override_settings(BETA_TOOLS=False)
+    def test_forced_spin_is_refused_when_beta_tools_are_off(self):
+        response = self.client.post(
+            reverse("game:spin"),
+            data=json.dumps({
+                "mode": "green-lotus",
+                "stake": 10,
+                "force": {"symbol": "spirit_leaf", "count": 8},
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()["ok"])
+        self.assertEqual(GameRound.objects.count(), 0)

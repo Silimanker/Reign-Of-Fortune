@@ -54,6 +54,8 @@
   var autoRollCount = document.getElementById("autoRollCount");
   var autoRollBtn = document.getElementById("autoRollBtn");
   var autoRollStatus = document.getElementById("autoRollStatus");
+  var betaCount = document.getElementById("betaCount");
+  var betaStatus = document.getElementById("betaStatus");
 
   /* ── symbol lookup (from server config) ── */
   var symMap = {};
@@ -236,6 +238,9 @@
     autoRollBtn.setAttribute("aria-pressed", state.autoActive ? "true" : "false");
     autoRollBtn.disabled = state.spinning && !state.autoActive;
     autoRollCount.disabled = state.autoActive || state.spinning;
+    document.querySelectorAll("[data-beta-symbol]").forEach(function (b) {
+      b.disabled = state.spinning;
+    });
   }
 
   function stopAutoRoll(message) {
@@ -481,7 +486,7 @@
     while (list.children.length > 8) list.removeChild(list.lastChild);
   }
 
-  function doSpin() {
+  function doSpin(force) {
     if (state.spinning) return;
     var stake = Number(stakeInput.value) || 0;
     state.stake = stake;
@@ -496,6 +501,9 @@
       stopAutoRoll("Auto-roll stopped: balance cannot cover the next stake.");
       return;
     }
+
+    var body = { mode: cfg.mode.slug, stake: stake };
+    if (force) body.force = force;
 
     state.spinning = true;
     state.currentAutoSpin = state.autoActive;
@@ -518,7 +526,7 @@
         "Content-Type":  "application/json",
         "X-CSRFToken":   csrfMeta ? csrfMeta.content : ""
       },
-      body: JSON.stringify({ mode: cfg.mode.slug, stake: stake })
+      body: JSON.stringify(body)
     })
     .then(function (res) {
       return res.json().then(function (d) {
@@ -543,22 +551,29 @@
           paintWallet();
           showBanners(data);
           showFeature(data.feature);
-          var notableEvent = showEventAlerts(data);
+          showEventAlerts(data);
           prependRecent(data);
 
+          if (state.currentAutoSpin) state.autoRemaining -= 1;
+          state.currentAutoSpin = false;
           state.spinning = false;
           setBusy(false);
           spinLabel.textContent = "Invoke the Grid";
 
-          if (state.currentAutoSpin) state.autoRemaining -= 1;
-          state.currentAutoSpin = false;
-          if (state.autoActive && state.autoRemaining <= 0) {
+          if (data.forced) {
+            stopAutoRoll("Test spin complete. Auto-roll is off while testing.");
+            if (betaStatus) {
+              betaStatus.textContent = "Forced outcome played. "
+                + (data.win ? "Paid +" + money(data.payout) + " SS." : "No win this time.")
+                + (data.feature ? " Heavenly Tribulation opened." : "");
+            }
+          } else if (state.autoActive && state.autoRemaining <= 0) {
             stopAutoRoll("Auto-roll finished its selected spin limit.");
-          } else if (state.autoActive && notableEvent) {
-            stopAutoRoll("Auto-roll paused so you can review the scatter, feature, or high-tier alert.");
+          } else if (state.autoActive && data.feature) {
+            stopAutoRoll("Auto-roll paused for the Heavenly Tribulation result.");
           } else if (state.autoActive) {
             autoRollStatus.textContent = "Auto-roll active: " + state.autoRemaining + " spins remaining.";
-            state.autoTimer = window.setTimeout(doSpin, 500);
+            state.autoTimer = window.setTimeout(function () { doSpin(); }, 500);
           }
         });
       }, remainingRoll);
@@ -570,6 +585,7 @@
       spinLabel.textContent = "Invoke the Grid";
       state.currentAutoSpin = false;
       stopAutoRoll("Auto-roll stopped because the spin request failed.");
+      if (betaStatus) betaStatus.textContent = "Test spin failed: " + (err.message || "unknown error");
       toast(err.message || "Something went wrong.", true);
     });
   }
@@ -583,6 +599,22 @@
     } else {
       startAutoRoll();
     }
+  });
+
+  /* Beta tester: one button per symbol forces a grid holding N copies of it.
+     The server replays it through the normal cascade and bonus rules. */
+  document.querySelectorAll("[data-beta-symbol]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (state.spinning) return;
+      var key = btn.dataset.betaSymbol;
+      var sym = symMap[key] || {};
+      var count = Number(betaCount && betaCount.value) || 8;
+      stopAutoRoll("Auto-roll stopped for a test spin.");
+      if (betaStatus) {
+        betaStatus.textContent = "Forcing " + count + " \u00d7 " + (sym.name || key) + "\u2026";
+      }
+      doSpin({ symbol: key, count: count });
+    });
   });
   closeFeatureOverlay.addEventListener("click", function () {
     featureOverlay.classList.add("hidden");

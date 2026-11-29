@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -160,6 +161,7 @@ def slot_screen(request, slug):
         "symbols":     slots.SYMBOLS,
         "scatter_min": slots.SCATTER_MIN,
         "player":      player,
+        "beta_tools":  settings.BETA_TOOLS,
     })
 
 
@@ -231,13 +233,40 @@ def spin(request):
         return JsonResponse({"ok": False, "error": "Unknown table."}, status=400)
 
     player = wallet.ensure_player()
+
+    forced = None
+    raw_force = payload.get("force")
+    if raw_force:
+        if not settings.BETA_TOOLS:
+            return JsonResponse(
+                {"ok": False, "error": "Test spins are disabled."}, status=400)
+        forced = _parse_force(raw_force)
+        if forced is None:
+            return JsonResponse(
+                {"ok": False, "error": "Unknown test symbol."}, status=400)
+
     try:
         result = services.perform_spin(
             player,
             mode,
             payload.get("stake", 0),
+            forced,
         )
     except services.SpinError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
 
     return JsonResponse(result)
+
+
+def _parse_force(raw) -> dict | None:
+    """Validate a beta-tester payload: {"symbol": key, "count": n}."""
+    if not isinstance(raw, dict):
+        return None
+    symbol = str(raw.get("symbol", ""))
+    if symbol not in slots.SYMBOL_BY_KEY:
+        return None
+    try:
+        count = int(raw.get("count", 8))
+    except (TypeError, ValueError):
+        return None
+    return {"symbol": symbol, "count": max(1, min(slots.CELLS, count))}

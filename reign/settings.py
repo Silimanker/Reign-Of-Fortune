@@ -77,3 +77,7 @@ STATICFILES_DIRS = [BASE_DIR / "game" / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Beta-only affordances: the forced-outcome tester on the play screen.
+# Off whenever DEBUG is off, so it can never reach a real deployment.
+BETA_TOOLS = DEBUG

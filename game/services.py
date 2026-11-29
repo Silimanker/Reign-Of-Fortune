@@ -54,12 +54,13 @@ def _validate(mode: slots.Mode, stake, player: Player) -> Decimal:
 # Spin → result → JSON response
 # --------------------------------------------------------------------------- #
 
-def perform_spin(player: Player, mode: slots.Mode, stake) -> dict:
+def perform_spin(player: Player, mode: slots.Mode, stake,
+                 forced: dict | None = None) -> dict:
     with db_transaction.atomic():
         locked = Player.objects.select_for_update().get(pk=player.pk)
         stake = _validate(mode, stake, locked)
 
-        result = slots.spin(mode, float(stake))
+        result = slots.spin(mode, float(stake), forced)
         total_payout = _money(result["total"])
         feat = result["feature"]
         is_win = result["win"]
@@ -71,9 +72,10 @@ def perform_spin(player: Player, mode: slots.Mode, stake) -> dict:
             total_payout += favor_boost
 
         # Deduct stake
+        test_tag = " (test)" if forced else ""
         locked.spirit_stones = _money(locked.spirit_stones - stake)
         record(locked, TransactionKind.STAKE, stake,
-               note=f"{mode.name} – spin")
+               note=f"{mode.name} – spin{test_tag}")
 
         # Keep the feature trigger's ledger entry separate without double-counting it.
         trigger_pay = min(
@@ -84,7 +86,7 @@ def perform_spin(player: Player, mode: slots.Mode, stake) -> dict:
         if regular_payout > 0:
             locked.spirit_stones = _money(locked.spirit_stones + regular_payout)
             record(locked, TransactionKind.WIN, regular_payout,
-                   note=_win_note(mode, result, feat))
+                   note=_win_note(mode, result, feat) + test_tag)
 
         if trigger_pay > 0:
             locked.spirit_stones = _money(locked.spirit_stones + trigger_pay)
@@ -151,7 +153,8 @@ def perform_spin(player: Player, mode: slots.Mode, stake) -> dict:
         player = locked
 
     return _build_response(player, mode, stake, result, feat,
-                           total_payout, favor_boost, favor_ready)
+                           total_payout, favor_boost, favor_ready,
+                           forced is not None)
 
 
 def _win_note(mode: slots.Mode, result: dict, feat) -> str:
@@ -167,7 +170,7 @@ def _win_note(mode: slots.Mode, result: dict, feat) -> str:
 def _build_response(player: Player, mode: slots.Mode,
                     stake: Decimal, result: dict, feat,
                     total_payout: Decimal, favor_boost: Decimal,
-                    favor_was_full: bool) -> dict:
+                    favor_was_full: bool, forced: bool = False) -> dict:
     """Build the JSON payload returned to the browser."""
     base  = result["base"]
     steps = base["steps"]
@@ -232,4 +235,5 @@ def _build_response(player: Player, mode: slots.Mode,
         "message":      msg,
         "balance":      str(player.spirit_stones),
         "fortuneFavor": player.favor_percent,
+        "forced":       forced,
     }

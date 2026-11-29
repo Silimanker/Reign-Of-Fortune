@@ -87,6 +87,53 @@
         </div>
       </section>
 
+      {% if beta_tools %}
+      {# ── beta outcome tester ── #}
+      <section class="panel border-dashed border-gold/40 p-4 sm:p-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">Beta &middot; Outcome tester</p>
+            <p class="mt-1 max-w-prose text-xs leading-snug text-mist-faint">
+              Force a grid holding a chosen number of one symbol, then play it through the
+              normal cascade and bonus rules. Test spins are tagged in the ledger.
+            </p>
+          </div>
+          <label class="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-mist-faint">
+            Copies
+            <select id="betaCount" class="field num w-24 py-1.5 text-sm">
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+              <option value="8" selected>8</option>
+              <option value="10">10</option>
+              <option value="12">12</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
+              <option value="30">30</option>
+            </select>
+          </label>
+        </div>
+        <div class="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7">
+          {% for sym in symbols %}
+          <button type="button" data-beta-symbol="{{ sym.key }}"
+                  class="group flex flex-col items-center gap-1 rounded-lg border border-line/70 bg-ink-3/60 px-1.5 py-2 text-center transition hover:border-gold/60 hover:bg-gold/10 disabled:opacity-40"
+                  title="Force {{ sym.name }}">
+            {% if sym.icon %}
+            <img src="{{ sym.url }}" alt="" class="h-8 w-8 object-contain">
+            {% else %}
+            <span class="flex h-8 w-8 items-center justify-center text-base font-bold"
+                  style="color:{{ sym.color }}">{{ sym.glyph }}</span>
+            {% endif %}
+            <span class="w-full truncate text-[10px] leading-tight text-mist-faint group-hover:text-mist">{{ sym.name }}</span>
+          </button>
+          {% endfor %}
+        </div>
+        <p id="betaStatus" class="mt-2 text-[11px] leading-snug text-mist-faint" aria-live="polite">
+          Pick a symbol to force its outcome. Auto-roll turns off for test spins.
+        </p>
+      </section>
+      {% endif %}
+
       {# ── feature result panel (hidden until bonus fires) ── #}
       <section id="featurePanel" class="panel hidden p-4 sm:p-5">
         <div class="flex items-center gap-3 border-b border-line pb-4">
@@ -241,7 +288,7 @@
                   aria-pressed="false">Start auto</button>
         </div>
         <p id="autoRollStatus" class="mt-2 text-[11px] leading-snug text-mist-faint" aria-live="polite">
-          Auto-roll stops at its limit, on a scatter/feature/high-tier alert, or when you stop it.
+          Auto-roll stops at its limit, when a Heavenly Tribulation opens, or when you stop it.
         </p>
       </div>
 
