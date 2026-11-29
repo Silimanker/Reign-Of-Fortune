@@ -739,7 +739,11 @@
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 0.9;
-  padding-bottom: 0.06em;
+  /* The gradient is clipped to the padding box, so a tight line-height
+     left the descender of "g" unpainted. Pad the box past it and pull the
+     following element back up so the spacing is unchanged. */
+  padding-bottom: 0.24em;
+  margin-bottom: -0.18em;
 }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .splash-title-main {
