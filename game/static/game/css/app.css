@@ -450,6 +450,9 @@
   .w-16 {
     width: calc(var(--spacing) * 16);
   }
+  .w-24 {
+    width: calc(var(--spacing) * 24);
+  }
   .w-28 {
     width: calc(var(--spacing) * 28);
   }
@@ -486,6 +489,9 @@
   .max-w-md {
     max-width: var(--container-md);
   }
+  .max-w-prose {
+    max-width: 65ch;
+  }
   .min-w-0 {
     min-width: 0px;
   }
@@ -520,6 +526,9 @@
   .grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .grid-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   .grid-cols-6 {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -549,6 +558,9 @@
   }
   .justify-end {
     justify-content: flex-end;
+  }
+  .gap-1 {
+    gap: var(--spacing);
   }
   .gap-1\.5 {
     gap: calc(var(--spacing) * 1.5);
@@ -887,6 +899,9 @@
   }
   .p-6 {
     padding: calc(var(--spacing) * 6);
+  }
+  .px-1\.5 {
+    padding-inline: calc(var(--spacing) * 1.5);
   }
   .px-2 {
     padding-inline: calc(var(--spacing) * 2);
@@ -1235,6 +1250,9 @@
     :is(:where(.group):hover .group-hover\:text-gold-dk) {
       color: var(--color-gold-dk);
     }
+    :is(:where(.group):hover .group-hover\:text-mist) {
+      color: var(--color-mist);
+    }
     .hover\:border-gold\/50:hover {
       border-color: color-mix(in srgb, #8b5e14 50%, transparent);
     }
@@ -1259,6 +1277,14 @@
         border-color: color-mix(in oklab, var(--color-mist-faint) 60%, transparent);
       }
     }
+    .hover\:bg-gold\/10:hover {
+      background-color: color-mix(in srgb, #8b5e14 10%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-gold\/10:hover {
+        background-color: color-mix(in oklab, var(--color-gold) 10%, transparent);
+      }
+    }
     .hover\:text-gold:hover {
       color: var(--color-gold);
     }
@@ -1271,6 +1297,9 @@
     .hover\:underline:hover {
       text-decoration-line: underline;
     }
+  }
+  .disabled\:opacity-40:disabled {
+    opacity: 40%;
   }
   .has-\[\:checked\]\:border-gold:has(:is(:checked)) {
     border-color: var(--color-gold);
@@ -1306,6 +1335,9 @@
     }
     .sm\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .sm\:grid-cols-7 {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
     }
     .sm\:items-end {
       align-items: flex-end;
@@ -2030,7 +2062,8 @@
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 0.9;
-  padding-bottom: 0.06em;
+  padding-bottom: 0.24em;
+  margin-bottom: -0.18em;
 }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .splash-title-main {
