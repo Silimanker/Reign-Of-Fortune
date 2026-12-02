@@ -278,8 +278,8 @@ class TableAssetTests(TestCase):
         self.assertNotContains(page, "data-music-audio")
 
     def test_splash_includes_the_dock_when_the_landing_track_exists(self):
-        with patch("game.views.finders.find", return_value="game/audio/landing.mp3"):
+        with patch("game.views.finders.find", return_value="game/audio/landing_page.mp3"):
             page = self.client.get(reverse("game:splash"))
 
         self.assertContains(page, "data-music-audio")
-        self.assertContains(page, settings.STATIC_URL + "game/audio/landing.mp3")
+        self.assertContains(page, settings.STATIC_URL + "game/audio/landing_page.mp3")

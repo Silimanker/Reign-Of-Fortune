@@ -20,7 +20,7 @@ from .models import GameRound, Transaction
 # Screens
 # --------------------------------------------------------------------------- #
 
-LANDING_TRACK = "game/audio/landing.mp3"
+LANDING_TRACK = "game/audio/landing_page.mp3"
 
 
 @require_GET
