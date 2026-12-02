@@ -4,7 +4,11 @@
  * Browsers refuse to start audio before a gesture, so the first pointer or
  * key press arms playback. The mute preference survives reloads in
  * localStorage; the playback position survives navigation in sessionStorage,
- * which keeps the loop continuous while the player moves between screens.
+ * so a screen resumes its loop where it left off instead of restarting.
+ *
+ * Every exit path pauses the loop: pagehide for normal navigation, freeze
+ * for the back/forward cache, and visibilitychange for a background tab.
+ * Only one screen should ever be audible at a time.
  */
 (function () {
   "use strict";
@@ -25,6 +29,7 @@
   var started = false;
   var armed = false;
   var lastSaved = 0;
+  var wasPlaying = false;
 
   function readMuted() {
     try {
@@ -71,6 +76,9 @@
   }
 
   function attempt() {
+    // A background tab should not start a loop while another screen is in
+    // front of the player.
+    if (document.visibilityState === "hidden") return;
     if (!audio.paused) {
       started = true;
       return;
@@ -96,6 +104,13 @@
         attempt();
       }, { passive: true });
     });
+  }
+
+  // A page left in the back/forward cache can keep its media element alive.
+  // Pause on every exit so the next screen never plays over this one.
+  function stopPlayback() {
+    writePosition();
+    if (!audio.paused) audio.pause();
   }
 
   muted = readMuted();
@@ -129,7 +144,22 @@
   audio.addEventListener("error", function () {
     dock.hidden = true;
   });
-  window.addEventListener("pagehide", writePosition);
+  window.addEventListener("pagehide", stopPlayback);
+  document.addEventListener("freeze", stopPlayback);
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) attempt();
+  });
+  // A second tab (or a backgrounded tab) must not keep its loop running
+  // under the screen the player is actually looking at.
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") {
+      wasPlaying = !audio.paused;
+      stopPlayback();
+    } else if (wasPlaying) {
+      wasPlaying = false;
+      attempt();
+    }
+  });
 
   toggle.addEventListener("click", function () {
     muted = !muted;
