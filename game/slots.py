@@ -268,6 +268,20 @@ class Mode:
     def weights(self) -> tuple[float, ...]:
         return reel_weights(self.royal_mass)
 
+    # Presentation assets live beside the engine so every screen can resolve
+    # the same table art, plaque and loop from one slug.
+    @property
+    def art(self) -> str:
+        return static(f"game/img/mode-{self.slug}.jpg")
+
+    @property
+    def button(self) -> str:
+        return static(f"game/buttons/{self.slug}.png")
+
+    @property
+    def music(self) -> str:
+        return static(f"game/audio/{self.slug}.mp3")
+
 
 MODES: tuple[Mode, ...] = (
     Mode("green-lotus", "Green Lotus Hall", "Outer Sect", "Gentle", 0.96, 10, 500,
