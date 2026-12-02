@@ -3,6 +3,8 @@ import re
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
@@ -240,3 +242,30 @@ class SpinFlowTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(response.json()["ok"])
         self.assertEqual(GameRound.objects.count(), 0)
+
+
+class TableAssetTests(TestCase):
+    def test_every_table_resolves_its_art_plaque_and_loop(self):
+        for mode in slots.MODES:
+            for url in (mode.art, mode.button, mode.music):
+                path = url.removeprefix(settings.STATIC_URL)
+                with self.subTest(mode=mode.slug, asset=path):
+                    self.assertIsNotNone(finders.find(path))
+
+    def test_trials_page_links_each_table_plaque(self):
+        page = self.client.get(reverse("game:modes"))
+
+        self.assertEqual(page.status_code, 200)
+        for mode in slots.MODES:
+            with self.subTest(mode=mode.slug):
+                self.assertContains(page, mode.art)
+                self.assertContains(page, mode.button)
+
+    def test_slot_page_uses_the_table_art_and_loop(self):
+        mode = slots.MODES[0]
+        page = self.client.get(reverse("game:slot", args=[mode.slug]))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, mode.art)
+        self.assertContains(page, mode.music)
+        self.assertContains(page, "data-music")
