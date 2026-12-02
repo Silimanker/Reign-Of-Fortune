@@ -58,6 +58,7 @@
 {% endblock %}
 
 {% block music %}
-{% static 'game/audio/landing.mp3' as landing_music %}
+{% if landing_music %}
 {% include "game/_music.html" with music_url=landing_music music_label="Landing theme" %}
+{% endif %}
 {% endblock %}

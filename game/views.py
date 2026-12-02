@@ -5,8 +5,10 @@ from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.staticfiles import finders
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.templatetags.static import static
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
@@ -18,9 +20,18 @@ from .models import GameRound, Transaction
 # Screens
 # --------------------------------------------------------------------------- #
 
+LANDING_TRACK = "game/audio/landing.mp3"
+
+
 @require_GET
 def splash(request):
-    return render(request, "game/splash.html")
+    # Only render the music dock when the landing track is actually on disk.
+    # A missing file would let a stale cached copy (or the previous screen's
+    # loop) keep playing behind the title screen.
+    has_landing = finders.find(LANDING_TRACK) is not None
+    return render(request, "game/splash.html", {
+        "landing_music": static(LANDING_TRACK) if has_landing else "",
+    })
 
 
 @require_GET
