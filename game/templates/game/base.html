@@ -59,6 +59,8 @@
 
   <main>{% block content %}{% endblock %}</main>
 
+  {% block music %}{% endblock %}
+  <script src="{% static 'game/js/music.js' %}" defer></script>
   {% block scripts %}{% endblock %}
   <script>
     document.querySelectorAll("[data-toast]").forEach(function (t) {

@@ -7,6 +7,7 @@
 {% endblock %}
 
 {% block content %}
+<div class="mode-stage" style="--mode-art:url('{{ mode.art }}')">
 <div class="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-7">
 
   {# ── table header ── #}
@@ -315,6 +316,7 @@
 
   </div>{# end grid #}
 </div>
+</div>{# end mode stage #}
 
 <div id="winPopup" class="win-popup" role="status" aria-live="polite" aria-atomic="true">
   <div class="win-popup-card">
@@ -341,6 +343,10 @@
     </button>
   </div>
 </div>
+{% endblock %}
+
+{% block music %}
+{% include "game/_music.html" with music_url=mode.music music_label=mode.name %}
 {% endblock %}
 
 {% block scripts %}

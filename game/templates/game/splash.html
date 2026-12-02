@@ -39,7 +39,10 @@
     </p>
 
     <div class="splash-actions">
-      <a href="{% url 'game:menu' %}" class="splash-cta">Enter the Realm</a>
+      <a href="{% url 'game:menu' %}" class="plaque splash-plaque"
+         style="--plaque:url('{% static 'game/buttons/landing.png' %}')">
+        <span class="plaque-label">Enter the Realm <span aria-hidden="true">&rarr;</span></span>
+      </a>
       <a href="{% url 'game:paytable' %}" class="splash-link">Inspect the paytable</a>
     </div>
   </div>
@@ -52,4 +55,9 @@
     <span>Heavenly Tribulation</span>
   </footer>
 </section>
+{% endblock %}
+
+{% block music %}
+{% static 'game/audio/landing.mp3' as landing_music %}
+{% include "game/_music.html" with music_url=landing_music music_label="Landing theme" %}
 {% endblock %}
