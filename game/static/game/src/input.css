@@ -1320,24 +1320,55 @@
  * Terms gate on the landing page
  * ------------------------------------------------------------------ */
 .tos-card {
-  max-height: min(88vh, 720px);
+  display: flex;
+  flex-direction: column;
+  width: min(880px, 95vw);
+  max-height: min(90vh, 840px);
   overflow: hidden;
-  padding: clamp(1.35rem, 3vw, 2rem);
-  border: 1px solid rgba(151, 121, 75, 0.55);
+  border: 1px solid rgba(151, 121, 75, 0.6);
   border-radius: 6px;
   background:
-    linear-gradient(170deg, rgba(255, 251, 242, 0.99), rgba(246, 236, 216, 0.99)),
+    linear-gradient(170deg, rgba(255, 251, 242, 1), rgba(246, 236, 216, 1)),
     repeating-linear-gradient(90deg, rgba(103, 74, 31, 0.02) 0 1px, transparent 1px 5px);
   box-shadow:
-    0 40px 80px -30px rgba(40, 26, 8, 0.65),
+    0 0 0 1px rgba(255, 248, 228, 0.5),
+    0 44px 90px -30px rgba(40, 26, 8, 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  animation: tos-in 0.3s var(--ease-silk) both;
+}
+.tos-head {
+  padding: clamp(1rem, 2.4vw, 1.5rem) clamp(1.15rem, 3vw, 1.9rem) 0.85rem;
+  border-bottom: 1px solid rgba(151, 121, 75, 0.3);
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.92), rgba(250, 242, 228, 0.55));
+}
+.tos-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.tos-badge {
+  padding: 0.28rem 0.5rem;
+  border: 1px solid rgba(139, 94, 20, 0.38);
+  border-radius: 999px;
+  background: rgba(139, 94, 20, 0.07);
+  color: #6b4a12;
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 .tos-scroll {
-  max-height: min(46vh, 360px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding-right: 0.6rem;
+  padding: 1rem clamp(1.15rem, 3vw, 1.9rem) 1.15rem;
   scrollbar-width: thin;
   scrollbar-color: rgba(139, 94, 20, 0.45) transparent;
+}
+.tos-scroll:focus-visible {
+  outline: 2px solid rgba(139, 94, 20, 0.45);
+  outline-offset: -2px;
 }
 .tos-scroll::-webkit-scrollbar {
   width: 7px;
@@ -1346,12 +1377,56 @@
   border-radius: 999px;
   background: rgba(139, 94, 20, 0.4);
 }
+.tos-intro {
+  padding-bottom: 0.9rem;
+  border-bottom: 1px dashed rgba(151, 121, 75, 0.32);
+  color: #5b4a33;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+.tos-section {
+  margin-top: 0.95rem;
+}
+.tos-section h3 {
+  color: #6b4a12;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+.tos-section h3 span {
+  margin-right: 0.4rem;
+  color: rgba(139, 94, 20, 0.55);
+}
+.tos-section p {
+  margin-top: 0.28rem;
+  color: #5b4a33;
+  font-size: 0.8rem;
+  line-height: 1.58;
+}
+.tos-foot {
+  padding: 0.8rem clamp(1.15rem, 3vw, 1.9rem) clamp(0.95rem, 2vw, 1.2rem);
+  border-top: 1px solid rgba(151, 121, 75, 0.3);
+  background: linear-gradient(180deg, rgba(250, 242, 228, 0.55), rgba(255, 253, 247, 0.92));
+}
+.tos-fineprint {
+  color: #827056;
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+@keyframes tos-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
 
 /* Honour the OS setting: no drifting motes, no long animations. */
 @media (prefers-reduced-motion: reduce) {
   .slot-cell { transition: none; }
   .slot-cell.slot-spinning { animation: none; filter: none; }
   .splash-top, .splash-content, .splash-foot, .result-pop { animation: none !important; }
+  .tos-card { animation: none !important; }
   .tribulation-overlay.is-open,
   .tribulation-overlay.is-open .tribulation-flash,
   .tribulation-overlay.is-open .tribulation-bolt,

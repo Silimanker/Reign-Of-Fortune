@@ -284,3 +284,11 @@ class TableAssetTests(TestCase):
 
         self.assertContains(page, "data-music-audio")
         self.assertContains(page, settings.STATIC_URL + "game/audio/landing_page.mp3")
+
+    def test_splash_serves_the_full_terms_before_entering(self):
+        page = self.client.get(reverse("game:splash"))
+
+        self.assertContains(page, "Terms of Service &amp; Disclaimer")
+        self.assertContains(page, "PAGCOR")
+        self.assertContains(page, "Data Privacy Act")
+        self.assertNotContains(page, "prototype")
