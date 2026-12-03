@@ -220,6 +220,7 @@
     muted = !muted;
     audio.muted = muted;
     writeMuted(muted);
+    if (window.ROF_SFX) window.ROF_SFX.setMuted(muted);
     paint();
     if (!muted) attempt();
   });

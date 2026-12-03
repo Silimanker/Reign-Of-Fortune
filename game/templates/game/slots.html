@@ -22,10 +22,6 @@
     <div class="flex flex-wrap items-center gap-2">
       <span class="chip">6&times;5 Grid</span>
       <span class="chip">Scatter-Pay</span>
-      <span class="chip">Return {{ mode.rtp_percent|floatformat:0 }}%</span>
-      <span class="chip" title="Estimated share of spins that return more than the stake">
-        {{ mode.sim_profit_percent|floatformat:0 }}% net-positive est.
-      </span>
       <span class="chip chip-gold">{{ mode.min_stake|intcomma }}&ndash;{{ mode.max_stake|intcomma }} SS</span>
       <a href="{% url 'game:paytable' %}?mode={{ mode.slug }}" class="chip hover:border-gold/60 hover:text-gold-lt">Odds</a>
     </div>
@@ -120,7 +116,7 @@
                   class="group flex flex-col items-center gap-1 rounded-lg border border-line/70 bg-ink-3/60 px-1.5 py-2 text-center transition hover:border-gold/60 hover:bg-gold/10 disabled:opacity-40"
                   title="Force {{ sym.name }}">
             {% if sym.icon %}
-            <img src="{{ sym.url }}" alt="" class="h-8 w-8 object-contain">
+            <img src="{{ sym.icon }}" alt="" class="h-8 w-8 object-contain">
             {% else %}
             <span class="flex h-8 w-8 items-center justify-center text-base font-bold"
                   style="color:{{ sym.color }}">{{ sym.glyph }}</span>
@@ -134,31 +130,6 @@
         </p>
       </section>
       {% endif %}
-
-      {# ── feature result panel (hidden until bonus fires) ── #}
-      <section id="featurePanel" class="panel hidden p-4 sm:p-5">
-        <div class="flex items-center gap-3 border-b border-line pb-4">
-          <img src="{% static 'game/icons/heavenly_tribulation.png' %}" alt="" class="h-10 w-10 object-contain">
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-violet">Heavenly Tribulation</p>
-            <p class="title-display text-base text-mist">Bonus complete</p>
-          </div>
-        </div>
-        <dl class="mt-4 grid grid-cols-3 gap-3 text-center">
-          <div>
-            <dt class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Free spins</dt>
-            <dd class="num mt-1 text-xl font-semibold text-violet" id="featPlayed">—</dd>
-          </div>
-          <div>
-            <dt class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Best mult</dt>
-            <dd class="num mt-1 text-xl font-semibold text-gold" id="featBestMult">—</dd>
-          </div>
-          <div>
-            <dt class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Bonus win</dt>
-            <dd class="num mt-1 text-xl font-semibold text-jade" id="featTotal">—</dd>
-          </div>
-        </dl>
-      </section>
 
       {# ── fortune favor meter ── #}
       <section class="panel grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
@@ -223,7 +194,7 @@
           {% for sym in symbols %}{% if sym.tier != "special" %}
           <div class="flex items-center gap-2 rounded-lg border border-line/50 bg-ink-3/60 px-2.5 py-1.5">
             {% if sym.icon %}
-            <img src="{{ sym.url }}" alt="" class="h-7 w-7 shrink-0 object-contain">
+            <img src="{{ sym.icon }}" alt="" class="h-7 w-7 shrink-0 object-contain">
             {% else %}
             <span class="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold"
                   style="color:{{ sym.color }}">{{ sym.glyph }}</span>
@@ -272,7 +243,7 @@
       </button>
 
       <p class="mt-3 text-center text-[11px] leading-snug text-mist-faint">
-        Each cell is drawn independently. 8+ matching symbols anywhere on the 6&times;5 grid pay out.
+        8+ matching symbols anywhere on the 6&times;5 grid pay out.
       </p>
 
       <div class="mt-4 rounded-xl border border-line bg-ink-2/70 p-3">
@@ -299,7 +270,7 @@
         <div class="mt-3 space-y-2.5">
           {% for sym in symbols %}{% if sym.tier == "special" %}
           <div class="flex items-center gap-3">
-            <img src="{{ sym.url }}" alt="" class="h-9 w-9 shrink-0 object-contain">
+            <img src="{{ sym.icon }}" alt="" class="h-9 w-9 shrink-0 object-contain">
             <div>
               <p class="text-sm font-medium text-violet">{{ sym.name }}</p>
               <p class="text-[11px] leading-snug text-mist-faint">{{ sym.note }}</p>
@@ -329,17 +300,36 @@
   </div>
 </div>
 
-<div id="featureOverlay"
-     class="hidden fixed inset-0 z-[60] items-center justify-center bg-[rgba(47,33,17,.46)] p-4 backdrop-blur-sm"
+<div id="featureOverlay" class="tribulation-overlay"
      role="dialog" aria-modal="true" aria-labelledby="featureOverlayTitle">
-  <div class="panel w-full max-w-md border-violet/50 p-6 text-center sm:p-8">
+  <div class="tribulation-flash" aria-hidden="true"></div>
+  <div class="tribulation-bolts" aria-hidden="true">
+    <span class="tribulation-bolt tribulation-bolt--a"></span>
+    <span class="tribulation-bolt tribulation-bolt--b"></span>
+    <span class="tribulation-bolt tribulation-bolt--c"></span>
+  </div>
+  <div class="tribulation-card">
+    <p class="tribulation-kicker">The ninth heaven opens</p>
     <img src="{% static 'game/icons/heavenly_tribulation.png' %}" alt=""
-         class="mx-auto h-16 w-16 object-contain">
-    <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-violet">Bonus feature complete</p>
-    <h2 id="featureOverlayTitle" class="title-display mt-2 text-xl text-mist">Heavenly Tribulation</h2>
-    <p id="featureOverlayText" class="mt-3 text-sm leading-relaxed text-mist-dim"></p>
-    <button type="button" id="closeFeatureOverlay" class="btn btn-gold mt-6 w-full py-3 text-sm">
-      Return to the grid
+         class="tribulation-seal">
+    <h2 id="featureOverlayTitle" class="tribulation-title">Heavenly <span>Tribulation</span></h2>
+    <p id="featureOverlayText" class="tribulation-line"></p>
+    <dl class="tribulation-stats">
+      <div>
+        <dt>Free spins</dt>
+        <dd id="featPlayed">—</dd>
+      </div>
+      <div>
+        <dt>Best mult</dt>
+        <dd id="featBestMult">—</dd>
+      </div>
+      <div>
+        <dt>Bonus win</dt>
+        <dd id="featTotal">—</dd>
+      </div>
+    </dl>
+    <button type="button" id="closeFeatureOverlay" class="tribulation-button">
+      Endure the Tribulation
     </button>
   </div>
 </div>
@@ -350,5 +340,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{% static 'game/js/sfx.js' %}"></script>
 <script src="{% static 'game/js/slots.js' %}"></script>
 {% endblock %}
