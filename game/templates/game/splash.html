@@ -39,11 +39,11 @@
     </p>
 
     <div class="splash-actions">
-      <a href="{% url 'game:menu' %}" class="plaque splash-plaque"
-         style="--plaque:url('{% static 'game/buttons/landing.png' %}')">
+      <button type="button" id="enterRealmBtn" class="plaque splash-plaque"
+              data-href="{% url 'game:menu' %}"
+              style="--plaque:url('{% static 'game/buttons/landing.png' %}')">
         <span class="plaque-label">Enter the Realm <span aria-hidden="true">&rarr;</span></span>
-      </a>
-      <a href="{% url 'game:paytable' %}" class="splash-link">Inspect the paytable</a>
+      </button>
     </div>
   </div>
 
@@ -61,4 +61,70 @@
 {% if landing_music %}
 {% include "game/_music.html" with music_url=landing_music music_label="Landing theme" %}
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<div id="tosOverlay" class="hidden fixed inset-0 z-[70] items-center justify-center bg-[rgba(30,20,8,.62)] p-4 backdrop-blur-sm"
+     role="dialog" aria-modal="true" aria-labelledby="tosTitle">
+  <div class="tos-card w-full max-w-2xl">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">Before you enter</p>
+    <h2 id="tosTitle" class="title-display mt-2 text-2xl leading-tight text-mist sm:text-3xl">Terms of Service &amp; Disclaimer</h2>
+    <div class="tos-scroll mt-4 space-y-3 text-sm leading-relaxed text-mist-dim">
+      <p><strong class="text-mist">Entertainment only.</strong> Reign of Fortune is a fictional, social-casino prototype. There is no real money, no real prizes, and no cash-out of any kind.</p>
+      <p><strong class="text-mist">Spirit Stones are not money.</strong> The in-game currency has no monetary value. It cannot be bought, sold, transferred, or redeemed for cash or goods.</p>
+      <p><strong class="text-mist">Outcomes are random.</strong> Every spin is produced by a random number generator. Past results do not predict future results, and no outcome is owed to any player.</p>
+      <p><strong class="text-mist">Play responsibly.</strong> Take breaks, set your own limits, and treat this as a game. This prototype is intended for adults aged 18 and over.</p>
+      <p><strong class="text-mist">No warranty.</strong> This build is provided for review and testing as-is, without guarantees of availability or fitness for any purpose.</p>
+      <p class="text-mist-faint">By choosing “I Agree”, you confirm that you understand this is a simulation with no real-money value, and you accept these terms.</p>
+    </div>
+    <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+      <button type="button" id="tosDecline" class="btn btn-ghost flex-1 py-3 text-sm">Decline</button>
+      <button type="button" id="tosAgree" class="btn btn-gold flex-1 py-3 text-sm">I Agree — Enter the Realm</button>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    "use strict";
+    var KEY = "rof:tos-accepted";
+    var enter = document.getElementById("enterRealmBtn");
+    var overlay = document.getElementById("tosOverlay");
+    var agree = document.getElementById("tosAgree");
+    var decline = document.getElementById("tosDecline");
+    if (!enter || !overlay || !agree) return;
+
+    function open() {
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+      agree.focus();
+    }
+    function close() {
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+      enter.focus();
+    }
+    function accepted() {
+      try { return window.sessionStorage.getItem(KEY) === "1"; } catch (err) { return false; }
+    }
+
+    enter.addEventListener("click", function () {
+      if (accepted()) {
+        window.location.href = enter.dataset.href;
+        return;
+      }
+      open();
+    });
+    agree.addEventListener("click", function () {
+      try { window.sessionStorage.setItem(KEY, "1"); } catch (err) { /* private mode */ }
+      window.location.href = enter.dataset.href;
+    });
+    decline.addEventListener("click", close);
+    overlay.addEventListener("click", function (event) {
+      if (event.target === overlay) close();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !overlay.classList.contains("hidden")) close();
+    });
+  })();
+</script>
 {% endblock %}
