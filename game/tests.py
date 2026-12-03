@@ -146,7 +146,8 @@ class SpinFlowTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Auto-roll limit")
         self.assertContains(page, 'id="eventAlert"')
-        self.assertContains(page, "14% net-positive est.")
+        self.assertContains(page, "10&ndash;500 SS")
+        self.assertNotContains(page, "net-positive est.")
         match = re.search(rb'<meta name="csrf-token" content="([^"]+)"', page.content)
         self.assertIsNotNone(match)
         response = client.post(

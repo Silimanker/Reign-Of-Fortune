@@ -38,7 +38,6 @@
   var bonusBar     = document.getElementById("bonusBar");
   var bonusSpinsLeft = document.getElementById("bonusSpinsLeft");
   var bonusMult    = document.getElementById("bonusMult");
-  var featurePanel = document.getElementById("featurePanel");
   var featureOverlay = document.getElementById("featureOverlay");
   var featureOverlayText = document.getElementById("featureOverlayText");
   var closeFeatureOverlay = document.getElementById("closeFeatureOverlay");
@@ -364,6 +363,7 @@
       resetCells();
       renderGrid(s.grid);
       setTimeout(function () {
+        if (window.ROF_SFX) window.ROF_SFX.match(s.wins);
         highlightCells(s.cells);
         dimNonWinning(s.cells);
         flashWinCells(s.cells);
@@ -441,11 +441,9 @@
 
   function showFeature(feat) {
     if (!feat) {
-      featurePanel.classList.add("hidden");
       bonusBar.classList.add("hidden");
       return;
     }
-    featurePanel.classList.remove("hidden");
     bonusBar.classList.remove("hidden");
     bonusSpinsLeft.textContent = "0";
     bonusMult.textContent      = "×" + feat.bestMult.toFixed(1);
@@ -453,11 +451,9 @@
     featBestMult.textContent   = "×" + feat.bestMult.toFixed(1);
     featTotal.textContent      = "+" + money(feat.total) + " SS";
     featureOverlayText.textContent =
-      feat.granted + " free spins were granted; " + feat.played +
-      " were played. The Flying Sword stayed wild throughout, reaching ×" +
-      feat.bestMult.toFixed(1) + ". Bonus payout: " + money(feat.total) + " SS.";
-    featureOverlay.classList.remove("hidden");
-    featureOverlay.classList.add("flex");
+      feat.played + " spins beneath the storm. The Flying Sword never sleeps.";
+    featureOverlay.classList.add("is-open");
+    if (window.ROF_SFX) window.ROF_SFX.thunder();
     closeFeatureOverlay.focus();
   }
 
@@ -503,7 +499,9 @@
     }
 
     var body = { mode: cfg.mode.slug, stake: stake };
-    if (force) body.force = force;
+    if (force && typeof force === "object" && force.symbol) body.force = force;
+
+    if (window.ROF_SFX) window.ROF_SFX.spin();
 
     state.spinning = true;
     state.currentAutoSpin = state.autoActive;
@@ -511,11 +509,11 @@
     spinLabel.textContent = "Invoking…";
     winBanner.classList.add("hidden");
     lossBanner.classList.add("hidden");
-    featurePanel.classList.add("hidden");
     bonusBar.classList.add("hidden");
     hideWinPopup();
     updatePips(0);
     eventAlert.classList.add("hidden");
+    featureOverlay.classList.remove("is-open");
 
     var spinStartedAt = Date.now();
     startSpinAnimation();
@@ -592,7 +590,7 @@
 
   /* ──────────────── wiring ──────────────── */
 
-  spinBtn.addEventListener("click", doSpin);
+  spinBtn.addEventListener("click", function () { doSpin(); });
   autoRollBtn.addEventListener("click", function () {
     if (state.autoActive) {
       stopAutoRoll("Auto-roll stopped. The current spin, if any, will finish.");
@@ -609,6 +607,7 @@
       var key = btn.dataset.betaSymbol;
       var sym = symMap[key] || {};
       var count = Number(betaCount && betaCount.value) || 8;
+      if (window.ROF_SFX) window.ROF_SFX.invoke(key);
       stopAutoRoll("Auto-roll stopped for a test spin.");
       if (betaStatus) {
         betaStatus.textContent = "Forcing " + count + " \u00d7 " + (sym.name || key) + "\u2026";
@@ -617,8 +616,7 @@
     });
   });
   closeFeatureOverlay.addEventListener("click", function () {
-    featureOverlay.classList.add("hidden");
-    featureOverlay.classList.remove("flex");
+    featureOverlay.classList.remove("is-open");
     spinBtn.focus();
   });
 

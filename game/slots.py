@@ -226,6 +226,8 @@ class Mode:
     max_stake: int
     description: str
     royal_mass: float = 0.30            # tuned per table, see scripts/tune_slots.py
+    pay_scale: float = 1.0              # >1 pays bigger but lands less often
+    top_scale: float = 1.0              # extra boost on the rare 12+ tier
 
     # Filled in by the tuner: measured numbers quoted on the paytable page.
     sim_rtp: float = 0.0
@@ -287,18 +289,21 @@ MODES: tuple[Mode, ...] = (
     Mode("green-lotus", "Green Lotus Hall", "Outer Sect", "Gentle", 0.96, 10, 500,
          "Low stakes, the kindest return on the mountain. Where new disciples "
          "learn that fortune can be cultivated.",
-         royal_mass=0.62700, sim_rtp=0.9589, sim_hit_rate=0.358,
+         royal_mass=0.62700, pay_scale=1.0, top_scale=1.0,
+         sim_rtp=0.9589, sim_hit_rate=0.358,
          sim_profit_rate=0.1439, sim_feature_rate=0.0149, sim_avg_win=2.67),
-    Mode("immortal-arena", "Immortal Arena", "Inner Sect", "Balanced", 0.93, 100, 10_000,
-         "Table standard. Wider wagers, sharper margins, and the payout "
-         "ladder every elder quietly plays.",
-         royal_mass=0.62300, sim_rtp=0.9359, sim_hit_rate=0.350,
-         sim_profit_rate=0.1379, sim_feature_rate=0.0149, sim_avg_win=2.67),
-    Mode("heavens-gambit", "Heaven's Gambit", "Ascension", "Volatile", 0.90, 1_000, 100_000,
-         "The tightest return on the mountain with the highest ceiling. "
-         "Heaven rewards nerve, not patience.",
-         royal_mass=0.61850, sim_rtp=0.8974, sim_hit_rate=0.341,
-         sim_profit_rate=0.1317, sim_feature_rate=0.0148, sim_avg_win=2.63),
+    Mode("immortal-arena", "Immortal Arena", "Inner Sect", "Bold", 0.92, 100, 10_000,
+         "Wider wagers and a steeper climb. Wins are rarer, but every one of "
+         "them strikes harder than the outer hall ever could.",
+         royal_mass=0.471155, pay_scale=1.25, top_scale=1.0,
+         sim_rtp=0.9142, sim_hit_rate=0.1477,
+         sim_profit_rate=0.0842, sim_feature_rate=0.0148, sim_avg_win=6.19),
+    Mode("heavens-gambit", "Heaven's Gambit", "Ascension", "Volatile", 0.89, 1_000, 100_000,
+         "The highest ceiling on the mountain. The heavens rarely answer — "
+         "but when they do, whole sects remember your name.",
+         royal_mass=0.471257, pay_scale=1.15, top_scale=2.5,
+         sim_rtp=0.8925, sim_hit_rate=0.1479,
+         sim_profit_rate=0.0842, sim_feature_rate=0.0148, sim_avg_win=6.03),
 )
 
 MODE_BY_SLUG = {m.slug: m for m in MODES}
@@ -306,6 +311,28 @@ MODE_BY_SLUG = {m.slug: m for m in MODES}
 
 def get_mode(slug: str) -> Mode | None:
     return MODE_BY_SLUG.get(slug)
+
+
+def display_symbols(mode: Mode) -> list[dict]:
+    """Symbols with this table's payout scale applied, for templates."""
+    scale = mode.pay_scale
+    return [
+        {
+            "key":   s.key,
+            "name":  s.name,
+            "tier":  s.tier,
+            "icon":  s.url,
+            "glyph": s.glyph,
+            "color": s.color,
+            "note":  s.note,
+            "pays":  (
+                round(s.pays[0] * scale, 2),
+                round(s.pays[1] * scale, 2),
+                round(s.pays[2] * scale * mode.top_scale, 2),
+            ),
+        }
+        for s in SYMBOLS
+    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -326,7 +353,9 @@ def tier_index(count: int) -> int:
     return 0 if count <= 9 else (1 if count <= 11 else 2)
 
 
-def evaluate(grid: list[str], wild: str | None = None) -> tuple[list[dict], set[int]]:
+def evaluate(grid: list[str], wild: str | None = None,
+             pay_scale: float = 1.0,
+             top_scale: float = 1.0) -> tuple[list[dict], set[int]]:
     """Score one grid.
 
     Returns the winning clusters and the set of cell indexes to remove.
@@ -348,7 +377,10 @@ def evaluate(grid: list[str], wild: str | None = None) -> tuple[list[dict], set[
         tier = count_tier(total)
         if tier is None:
             continue
-        mult = sym.pays[tier_index(total)]
+        idx = tier_index(total)
+        mult = sym.pays[idx] * pay_scale
+        if idx == 2:
+            mult *= top_scale
         if mult <= 0:
             continue
         wins.append({"key": sym.key, "name": sym.name, "count": total,
@@ -387,7 +419,9 @@ def refill(grid: list[str], removed: set[int], weights: tuple[float, ...]) -> li
 
 def resolve_chain(grid: list[str], stake: float, weights: tuple[float, ...],
                   *, start_mult: float = 1.0, mult_cap: float = 1.0,
-                  wild: str | None = None) -> dict:
+                  wild: str | None = None,
+                  pay_scale: float = 1.0,
+                  top_scale: float = 1.0) -> dict:
     """Play one grid to exhaustion: score, remove, collapse, repeat."""
     initial_grid = list(grid)
     steps: list[dict] = []
@@ -398,7 +432,7 @@ def resolve_chain(grid: list[str], stake: float, weights: tuple[float, ...],
     scatters = scatter_count(grid)
 
     for _ in range(MAX_CASCADES):
-        wins, cells = evaluate(grid, wild)
+        wins, cells = evaluate(grid, wild, pay_scale, top_scale)
         if not wins:
             break
 
@@ -453,9 +487,10 @@ def scatter_pay(count: int) -> float:
 # --------------------------------------------------------------------------- #
 
 def play_feature(stake: float, weights: tuple[float, ...], trigger_count: int,
-                 rng_seed: int | None = None) -> dict:
+                 rng_seed: int | None = None, pay_scale: float = 1.0,
+                 top_scale: float = 1.0) -> dict:
     granted = free_spins_for(trigger_count)
-    trigger_pay = scatter_pay(trigger_count) * stake
+    trigger_pay = scatter_pay(trigger_count) * stake * pay_scale
     total = trigger_pay
     spins: list[dict] = []
     queue = granted
@@ -467,7 +502,8 @@ def play_feature(stake: float, weights: tuple[float, ...], trigger_count: int,
         played += 1
         grid = draw_grid(weights)
         chain = resolve_chain(grid, stake, weights,
-                              start_mult=mult, mult_cap=BONUS_MULT_CAP, wild=WILD_KEY)
+                              start_mult=mult, mult_cap=BONUS_MULT_CAP, wild=WILD_KEY,
+                              pay_scale=pay_scale, top_scale=top_scale)
         mult = chain["mult"]
         total += chain["total"]
         spins.append({
@@ -501,11 +537,13 @@ def spin(mode: Mode, stake: float, forced: dict | None = None) -> dict:
         base_grid = forced_grid(weights, forced["symbol"], forced["count"])
     else:
         base_grid = draw_grid(weights)
-    base = resolve_chain(base_grid, stake, weights)
+    base = resolve_chain(base_grid, stake, weights,
+                         pay_scale=mode.pay_scale, top_scale=mode.top_scale)
 
     feature = None
     if base["scatters"] >= SCATTER_MIN:
-        feature = play_feature(stake, weights, base["scatters"])
+        feature = play_feature(stake, weights, base["scatters"],
+                               pay_scale=mode.pay_scale, top_scale=mode.top_scale)
 
     total = base["total"] + (feature["total"] if feature else 0.0)
     return {
@@ -544,6 +582,7 @@ def binom_tier(p: float, count: int, n: int = CELLS) -> float:
 def symbol_stats(mode: Mode) -> list[dict]:
     """Per-symbol probability, hit rate and stake return for one table."""
     weights = dict(zip(GRID_KEYS, mode.weights))
+    scale = mode.pay_scale
     rows: list[dict] = []
 
     for sym in PAYS_SYMBOLS:
@@ -551,7 +590,12 @@ def symbol_stats(mode: Mode) -> list[dict]:
         p8 = sum(binom_tier(p, k) for k in range(8, 10))
         p10 = sum(binom_tier(p, k) for k in range(10, 12))
         p12 = sum(binom_tier(p, k) for k in range(12, CELLS + 1))
-        ev = p8 * sym.pays[0] + p10 * sym.pays[1] + p12 * sym.pays[2]
+        pays = (
+            round(sym.pays[0] * scale, 2),
+            round(sym.pays[1] * scale, 2),
+            round(sym.pays[2] * scale * mode.top_scale, 2),
+        )
+        ev = p8 * pays[0] + p10 * pays[1] + p12 * pays[2]
         rows.append({
             "key": sym.key,
             "name": sym.name,
@@ -560,7 +604,7 @@ def symbol_stats(mode: Mode) -> list[dict]:
             "glyph": sym.glyph,
             "color": sym.color,
             "note": sym.note,
-            "pays": sym.pays,
+            "pays": pays,
             "cell_pct": round(p * 100, 3),
             "hit_pct": round((p8 + p10 + p12) * 100, 3),
             "tiers": [round(p8 * 100, 4), round(p10 * 100, 4), round(p12 * 100, 4)],
@@ -609,20 +653,22 @@ def simulate(mode: Mode, spins: int = 60_000, seed: int = 20261102) -> dict:
     for _ in range(spins):
         wagered += 1.0
         grid = rng.choices(GRID_KEYS, weights=weights, k=CELLS)
-        base = _sim_chain(grid, 1.0, weights, rng, 1.0, 1.0, None)
+        base = _sim_chain(grid, 1.0, weights, rng, 1.0, 1.0, None,
+                          mode.pay_scale, mode.top_scale)
         spin_return = base["total"]
         cascade_total += base["cascades"]
 
         if base["scatters"] >= SCATTER_MIN:
             features += 1
-            spin_return += scatter_pay(base["scatters"])
+            spin_return += scatter_pay(base["scatters"]) * mode.pay_scale
             queue, played, mult = free_spins_for(base["scatters"]), 0, 1.0
             while queue > 0 and played < BONUS_MAX_SPINS:
                 queue -= 1
                 played += 1
                 free_spins_played += 1
                 fgrid = rng.choices(GRID_KEYS, weights=weights, k=CELLS)
-                chain = _sim_chain(fgrid, 1.0, weights, rng, mult, BONUS_MULT_CAP, WILD_KEY)
+                chain = _sim_chain(fgrid, 1.0, weights, rng, mult, BONUS_MULT_CAP,
+                                   WILD_KEY, mode.pay_scale, mode.top_scale)
                 mult = chain["mult"]
                 spin_return += chain["total"]
                 free_total += chain["total"]
@@ -653,7 +699,8 @@ def simulate(mode: Mode, spins: int = 60_000, seed: int = 20261102) -> dict:
 
 def _sim_chain(grid: list[str], stake: float, weights: tuple[float, ...],
                rng: random.Random, start_mult: float, cap: float,
-               wild: str | None) -> dict:
+               wild: str | None, pay_scale: float = 1.0,
+               top_scale: float = 1.0) -> dict:
     """``resolve_chain`` with an injectable RNG, for the tuner."""
     total = 0.0
     mult = start_mult
@@ -663,7 +710,7 @@ def _sim_chain(grid: list[str], stake: float, weights: tuple[float, ...],
     ladder_keys = frozenset(k for k in LADDER_SHAPE)
 
     for _ in range(MAX_CASCADES):
-        wins, cells = evaluate(grid, wild)
+        wins, cells = evaluate(grid, wild, pay_scale, top_scale)
         if not wins:
             break
         if not ladder and any(w["key"] in ladder_keys for w in wins):

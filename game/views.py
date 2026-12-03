@@ -169,7 +169,7 @@ def slot_screen(request, slug):
         "config_json": json.dumps(config),
         "recent":      list(GameRound.objects.filter(player=player)[:8]),
         "stake_steps": _stake_steps(mode, player),
-        "symbols":     slots.SYMBOLS,
+        "symbols":     slots.display_symbols(mode),
         "scatter_min": slots.SCATTER_MIN,
         "player":      player,
         "beta_tools":  settings.BETA_TOOLS,
