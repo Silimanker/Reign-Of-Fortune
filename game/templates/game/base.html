@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'game/css/app.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'game/css/app.css' %}?v=7">
   {% block head %}{% endblock %}
 </head>
 <body class="min-h-[100dvh] antialiased {% block body_class %}{% endblock %}">
@@ -35,11 +35,21 @@
       </nav>
 
       <div class="ml-auto flex items-center gap-3 py-3">
+        <div class="hidden text-right sm:block">
+          <p class="text-xs font-semibold text-mist">{{ player.name }}</p>
+          <p class="text-[10px] uppercase tracking-[0.16em] text-mist-faint">{{ request.user.email }}</p>
+        </div>
         <a href="{% url 'game:ring' %}" class="group flex items-center gap-2 rounded-sm border border-line/80 bg-ink-3/70 px-3 py-1.5 transition hover:border-gold/60">
           <span class="h-2 w-2 rounded-full bg-jade shadow-[0_0_10px_rgba(46,111,86,.55)]"></span>
           <span class="num text-sm font-semibold text-mist group-hover:text-gold-dk" id="balanceValue">{{ spirit_stones|intcomma }}</span>
           <span class="text-[10px] uppercase tracking-[0.18em] text-mist-faint">SS</span>
         </a>
+        <form method="post" action="{% url 'game:sign_out' %}">
+          {% csrf_token %}
+          <button type="submit" class="rounded-sm border border-line/80 px-2.5 py-1.5 text-[11px] uppercase tracking-[0.14em] text-mist-faint transition hover:border-gold/60 hover:text-gold-dk">
+            Sign out
+          </button>
+        </form>
       </div>
     </div>
   </header>

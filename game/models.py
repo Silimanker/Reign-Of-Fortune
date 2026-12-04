@@ -2,23 +2,33 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
 
 class Player(models.Model):
-    """
-    The single demo cultivator.
+    """One cultivator account: profile, Spirit Stone wallet and loss meter.
 
-    Deliberately flat so the schema can be lifted into Supabase as-is
-    (table: players) with no relational rework.
+    The ``spirit_stones`` column is the wallet. Every change to it is paired
+    with a row in :class:`Transaction`, so the balance can always be rebuilt
+    from the ledger.
     """
 
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="player",
+        null=True,
+        blank=True,
+        help_text="Account owner. Null only for the pre-auth demo row.",
+    )
     name = models.CharField(max_length=60, default="Cultivator")
     spirit_stones = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("5000.00"))
     fortune_favor = models.PositiveSmallIntegerField(default=0)  # 0-100, loss meter
     charm_active = models.BooleanField(default=False)
     free_spins = models.PositiveSmallIntegerField(default=0)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -36,6 +46,10 @@ class Player(models.Model):
     def php(self) -> Decimal:
         """1 Spirit Stone = 1 Philippine Peso, per the economy spec."""
         return self.spirit_stones
+
+    @property
+    def accepts_bets(self) -> bool:
+        return self.terms_accepted_at is not None
 
 
 class Transaction(models.Model):

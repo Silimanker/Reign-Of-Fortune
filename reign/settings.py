@@ -1,20 +1,46 @@
 """
 Settings for the Reign of Fortune prototype.
 
-Deliberately kept close to a stock Django project so the client can later
-swap the SQLite layer for Supabase without fighting custom plumbing.
+Database configuration is environment driven so the same code runs on
+SQLite for local tests and Supabase Postgres for the hosted client review.
+Copy ``.env.example`` to ``.env`` and fill in the pooler password.
 """
 
+from __future__ import annotations
+
+import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Prototype only - replace before this ever touches a public server.
-SECRET_KEY = "django-insecure-reign-of-fortune-prototype-do-not-ship"
 
-DEBUG = True
+def _load_env(path: Path) -> None:
+    """Minimal .env reader: KEY=VALUE lines, # comments, quoted values."""
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
 
-ALLOWED_HOSTS = ["*"]
+
+_load_env(BASE_DIR / ".env")
+
+# Prototype only - override with DJANGO_SECRET_KEY before a public deployment.
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    "django-insecure-reign-of-fortune-prototype-do-not-ship",
+)
+
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") not in ("0", "false", "False")
+
+ALLOWED_HOSTS = [host for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",") if host]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -58,12 +84,64 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "reign.wsgi.application"
 
-DATABASES = {
-    "default": {
+
+# --------------------------------------------------------------------------- #
+# Database: Supabase Postgres when configured, SQLite otherwise.
+# --------------------------------------------------------------------------- #
+
+def _postgres_from_url(url: str) -> dict:
+    parsed = urlparse(url)
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": (parsed.path or "/postgres").lstrip("/") or "postgres",
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "",
+        "PORT": parsed.port or 5432,
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "require")},
+        # Safe with PgBouncer / the Supabase pooler.
+        "DISABLE_SERVER_SIDE_CURSORS": True,
+    }
+
+
+def _postgres_from_parts() -> dict:
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("DB_NAME", "postgres"),
+        "USER": os.environ.get("DB_USER", ""),
+        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+        "HOST": os.environ.get("DB_HOST", ""),
+        "PORT": os.environ.get("DB_PORT", "5432"),
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "require")},
+        "DISABLE_SERVER_SIDE_CURSORS": True,
+    }
+
+
+def _database_config() -> tuple[dict, bool]:
+    """Return (DATABASES["default"], whether Supabase/Postgres is active)."""
+    url = os.environ.get("DATABASE_URL", "").strip()
+    placeholder = "[YOUR-DATABASE-PASSWORD]"
+
+    if url and placeholder not in url:
+        return _postgres_from_url(url), True
+
+    password = os.environ.get("DB_PASSWORD", "")
+    host = os.environ.get("DB_HOST", "").strip()
+    if host and password and placeholder not in password:
+        return _postgres_from_parts(), True
+
+    return {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
+    }, False
+
+
+DATABASES = {"default": _database_config()[0]}
+USING_SUPABASE = _database_config()[1]
 
 AUTH_PASSWORD_VALIDATORS = []
 
@@ -77,6 +155,19 @@ STATICFILES_DIRS = [BASE_DIR / "game" / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LOGIN_URL = "game:sign_in"
+LOGIN_REDIRECT_URL = "game:menu"
+LOGOUT_REDIRECT_URL = "game:splash"
+
+# Auth is handled on the landing page. Keep the session across refreshes so a
+# signed-in cultivator is not bounced back to the auth modal.
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = False  # the slot page reads the token from a meta tag
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
 
 # Beta-only affordances: the forced-outcome tester on the play screen.
 # Off whenever DEBUG is off, so it can never reach a real deployment.

@@ -5,13 +5,18 @@ from .models import GameRound, Player, Transaction
 
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ("name", "spirit_stones", "fortune_favor", "charm_active", "free_spins", "updated_at")
+    list_display = (
+        "name", "user", "spirit_stones", "fortune_favor",
+        "terms_accepted_at", "updated_at",
+    )
+    search_fields = ("name", "user__email", "user__username")
 
 
 @admin.register(Transaction)
 class TransactionAdmin(admin.ModelAdmin):
     list_display = ("created_at", "player", "kind", "amount", "balance_after", "status")
     list_filter = ("kind", "status")
+    search_fields = ("player__name", "player__user__email", "note")
 
 
 @admin.register(GameRound)

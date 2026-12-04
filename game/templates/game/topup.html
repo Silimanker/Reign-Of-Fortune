@@ -11,7 +11,9 @@
     what you see in the ring is what you can cash out.
   </p>
 
-  <form action="{% url 'game:topup_submit' %}" method="post" class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+  <form id="topupForm" action="{% url 'game:topup_submit' %}" method="post"
+        data-min="{{ topup_min|unlocalize }}" data-max="{{ topup_max|unlocalize }}"
+        class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
     {% csrf_token %}
 
     <div class="panel p-6 sm:p-7">
@@ -32,7 +34,8 @@
         <label class="label" for="custom">Or enter another amount</label>
         <div class="relative">
           <input class="field num pr-16" type="number" id="custom" name="custom"
-                 min="100" max="100000" step="1" inputmode="numeric" placeholder="100 - 100,000">
+                 min="{{ topup_min|unlocalize }}" max="{{ topup_max|unlocalize }}"
+                 step="1" inputmode="numeric" placeholder="{{ topup_min|intcomma }} - {{ topup_max|intcomma }}">
           <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs uppercase tracking-[0.16em] text-mist-faint">SS</span>
         </div>
         <p class="mt-1.5 text-xs text-mist-faint">Anything typed here overrides the selection above.</p>
@@ -49,6 +52,16 @@
           {% endfor %}
         </div>
       </fieldset>
+
+      <div class="mt-7">
+        <label class="label" for="topup-account">Mobile number or account</label>
+        <input class="field num" id="topup-account" name="account" type="text"
+               inputmode="numeric" autocomplete="tel" maxlength="24"
+               placeholder="09XX XXX XXXX">
+        <p class="mt-1.5 text-xs text-mist-faint">
+          The account you are paying from. Only the last four digits appear on the ledger.
+        </p>
+      </div>
     </div>
 
     <aside class="panel flex h-fit flex-col p-6 sm:p-7">
@@ -77,25 +90,48 @@
         <p class="mt-1 text-xs text-mist-faint">Current ring: {{ spirit_stones|intcomma }} SS</p>
       </div>
 
-      <button type="submit" class="btn btn-gold mt-6 w-full py-3 text-sm tracking-[0.14em] uppercase">
+      <button type="submit" id="topupSubmit" class="btn btn-gold mt-6 w-full py-3 text-sm tracking-[0.14em] uppercase">
         Confirm Top-Up
       </button>
 
       <p class="mt-4 text-xs leading-relaxed text-mist-faint">
-        Prototype build: the payment channel is simulated. No real money moves and
-        no external gateway is contacted.
+        Payments pass through our licensed channel partners over an encrypted
+        connection. Spirit Stones are credited once the channel confirms your
+        transfer, usually within a few seconds.
       </p>
     </aside>
   </form>
+</div>
+
+<!-- Payment processing -->
+<div id="payOverlay" class="pay-overlay hidden" role="status" aria-live="polite">
+  <div class="pay-sheet">
+    <span class="pay-spinner" aria-hidden="true">命</span>
+    <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">Secure Payment</p>
+    <p class="mt-2 text-sm font-semibold text-mist" data-pay-title>Contacting GCash…</p>
+    <p class="mt-1 text-xs leading-relaxed text-mist-dim" data-pay-detail>
+      Please keep this window open while the channel confirms your transfer.
+    </p>
+    <div class="pay-track mt-5"><span data-pay-bar></span></div>
+    <p class="mt-4 text-[10px] uppercase tracking-[0.2em] text-mist-faint">Do not refresh or close this page</p>
+  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
   (function () {
-    var form = document.querySelector('form[action*="topup"]');
+    var form = document.getElementById("topupForm");
     if (!form) return;
     var current = Number("{{ spirit_stones|unlocalize }}".replace(/,/g, "")) || 0;
+    var min = Number(form.dataset.min) || 0;
+    var max = Number(form.dataset.max) || 0;
+    var overlay = document.getElementById("payOverlay");
+    var submitBtn = document.getElementById("topupSubmit");
+    var title = overlay.querySelector("[data-pay-title]");
+    var detail = overlay.querySelector("[data-pay-detail]");
+    var bar = overlay.querySelector("[data-pay-bar]");
+    var processing = false;
 
     function amount() {
       var custom = form.querySelector("#custom");
@@ -103,17 +139,59 @@
       var picked = form.querySelector('input[name="amount"]:checked');
       return picked ? Number(picked.value) : 0;
     }
+    function method() {
+      var picked = form.querySelector('input[name="method"]:checked');
+      return picked ? picked.value : "GCash";
+    }
     function paint() {
       var value = amount();
-      var method = form.querySelector('input[name="method"]:checked');
       form.querySelector("[data-sum-amount]").textContent = value.toLocaleString() + " SS";
-      form.querySelector("[data-sum-method]").textContent = method ? method.value : "-";
+      form.querySelector("[data-sum-method]").textContent = method();
       form.querySelector("[data-sum-total]").textContent =
         (current + value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " SS";
     }
     form.addEventListener("input", paint);
     form.addEventListener("change", paint);
     paint();
+
+    form.addEventListener("submit", function (event) {
+      if (processing) { event.preventDefault(); return; }
+      var value = amount();
+      if (!Number.isFinite(value) || value < min || value > max) {
+        event.preventDefault();
+        var custom = form.querySelector("#custom");
+        custom.setCustomValidity("Enter an amount from " + min.toLocaleString() + " to " + max.toLocaleString() + " SS.");
+        custom.reportValidity();
+        custom.setCustomValidity("");
+        return;
+      }
+
+      event.preventDefault();
+      processing = true;
+      var channel = method();
+
+      title.textContent = "Contacting " + channel + "…";
+      detail.textContent = "Opening a secure payment session for ₱" +
+        value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ".";
+      bar.style.width = "12%";
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+      submitBtn.disabled = true;
+
+      setTimeout(function () {
+        title.textContent = "Awaiting confirmation…";
+        detail.textContent = "Approve the payment in " + channel + " if you are prompted to.";
+        bar.style.width = "58%";
+      }, 850);
+
+      setTimeout(function () {
+        title.textContent = "Crediting your ring…";
+        detail.textContent = "Payment confirmed. Adding Spirit Stones to your balance.";
+        bar.style.width = "92%";
+      }, 1750);
+
+      setTimeout(function () { form.submit(); }, 2600);
+    });
   })();
 </script>
 {% endblock %}

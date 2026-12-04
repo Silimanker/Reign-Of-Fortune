@@ -1,5 +1,5 @@
 {% extends "game/base.html" %}
-{% load static %}
+{% load static humanize %}
 {% block title %}Reign of Fortune · Xianxia Scatter-Pay{% endblock %}
 {% block body_class %}splash-body{% endblock %}
 {% block chrome %}{% endblock %}
@@ -17,6 +17,17 @@
         <span class="splash-brand-sub">The Heavenly Ledger</span>
       </span>
     </div>
+
+    {% if signed_in %}
+    <div class="splash-account">
+      <span class="splash-account-name">{{ player.name }}</span>
+      <span class="splash-account-balance num">{{ spirit_stones|intcomma }} SS</span>
+      <form method="post" action="{% url 'game:sign_out' %}">
+        {% csrf_token %}
+        <button type="submit" class="splash-account-out">Sign out</button>
+      </form>
+    </div>
+    {% endif %}
   </header>
 
   <div class="splash-couplet splash-couplet--left" aria-hidden="true">天命</div>
@@ -42,7 +53,10 @@
       <button type="button" id="enterRealmBtn" class="plaque splash-plaque"
               data-href="{% url 'game:menu' %}"
               style="--plaque:url('{% static 'game/buttons/landing.png' %}')">
-        <span class="plaque-label">Enter the Realm <span aria-hidden="true">&rarr;</span></span>
+        <span class="plaque-label">
+          {% if signed_in %}Enter the Realm{% else %}Sign In / Create Account{% endif %}
+          <span aria-hidden="true">&rarr;</span>
+        </span>
       </button>
     </div>
   </div>
@@ -64,7 +78,127 @@
 {% endblock %}
 
 {% block scripts %}
-<div id="tosOverlay" class="hidden fixed inset-0 z-[70] items-center justify-center bg-[rgba(30,20,8,.62)] p-3 backdrop-blur-sm sm:p-4"
+<!-- Account access -->
+<div id="authOverlay" class="hidden fixed inset-0 z-[70] items-center justify-center bg-[rgba(30,20,8,.62)] p-3 backdrop-blur-sm sm:p-4"
+     role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="auth-card">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <p class="text-[10px] font-semibold uppercase tracking-[0.32em] text-gold">Cultivator Access</p>
+        <h2 id="authTitle" class="title-display mt-1.5 text-xl leading-tight text-mist sm:text-2xl">Enter the Realm</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-mist-dim">
+          Keep a ring, a ledger and a seat at all three tables.
+        </p>
+      </div>
+      <button type="button" id="authClose" class="auth-close" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="auth-tabs" role="tablist" aria-label="Account access">
+      <button type="button" class="auth-tab" data-auth-tab="login" role="tab">Sign In</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Create Account</button>
+    </div>
+
+    <!-- Sign in -->
+    <form method="post" action="{% url 'game:sign_in' %}" class="auth-form" data-auth-panel="login">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      {% if auth_mode == 'login' and auth_form.non_field_errors %}
+      <div class="auth-errors">
+        {% for error in auth_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+      {% endif %}
+
+      <div>
+        <label class="label" for="login-email">Email</label>
+        <input class="field" id="login-email" name="email" type="email"
+               autocomplete="email" inputmode="email" required
+               value="{% if auth_mode == 'login' %}{{ auth_form.email.value|default:'' }}{% endif %}">
+        {% if auth_mode == 'login' %}
+          {% for error in auth_form.email.errors %}<p class="auth-error">{{ error }}</p>{% endfor %}
+        {% endif %}
+      </div>
+
+      <div>
+        <label class="label" for="login-password">Password</label>
+        <input class="field" id="login-password" name="password" type="password"
+               autocomplete="current-password" required>
+        {% if auth_mode == 'login' %}
+          {% for error in auth_form.password.errors %}<p class="auth-error">{{ error }}</p>{% endfor %}
+        {% endif %}
+      </div>
+
+      <button type="submit" class="btn btn-gold w-full py-3 text-sm">Sign In</button>
+      <p class="text-center text-[11px] text-mist-faint">
+        New here? <button type="button" class="auth-inline-link" data-auth-switch="register">Create an account</button>
+      </p>
+    </form>
+
+    <!-- Register -->
+    <form method="post" action="{% url 'game:register' %}" class="auth-form" data-auth-panel="register" hidden>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      {% if auth_mode == 'register' and auth_form.non_field_errors %}
+      <div class="auth-errors">
+        {% for error in auth_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+      {% endif %}
+
+      <div>
+        <label class="label" for="register-name">Cultivator name</label>
+        <input class="field" id="register-name" name="name" type="text" maxlength="60"
+               autocomplete="nickname" required
+               value="{% if auth_mode == 'register' %}{{ auth_form.name.value|default:'' }}{% endif %}">
+        {% if auth_mode == 'register' %}
+          {% for error in auth_form.name.errors %}<p class="auth-error">{{ error }}</p>{% endfor %}
+        {% endif %}
+      </div>
+
+      <div>
+        <label class="label" for="register-email">Email</label>
+        <input class="field" id="register-email" name="email" type="email" maxlength="150"
+               autocomplete="email" inputmode="email" required
+               value="{% if auth_mode == 'register' %}{{ auth_form.email.value|default:'' }}{% endif %}">
+        {% if auth_mode == 'register' %}
+          {% for error in auth_form.email.errors %}<p class="auth-error">{{ error }}</p>{% endfor %}
+        {% endif %}
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label" for="register-password">Password</label>
+          <input class="field" id="register-password" name="password" type="password"
+                 autocomplete="new-password" minlength="8" required>
+          {% if auth_mode == 'register' %}
+            {% for error in auth_form.password.errors %}<p class="auth-error">{{ error }}</p>{% endfor %}
+          {% endif %}
+        </div>
+        <div>
+          <label class="label" for="register-confirm">Confirm</label>
+          <input class="field" id="register-confirm" name="confirm" type="password"
+                 autocomplete="new-password" minlength="8" required>
+          {% if auth_mode == 'register' %}
+            {% for error in auth_form.confirm.errors %}<p class="auth-error">{{ error }}</p>{% endfor %}
+          {% endif %}
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-gold w-full py-3 text-sm">Create Account</button>
+      <p class="text-center text-[11px] text-mist-faint">
+        Already a cultivator? <button type="button" class="auth-inline-link" data-auth-switch="login">Sign in</button>
+      </p>
+    </form>
+
+    <p class="auth-legal">
+      18+ only. By continuing you confirm you are of legal age and agree to the
+      Terms of Service and Privacy Policy.
+    </p>
+  </div>
+</div>
+
+<!-- Terms of Service gate -->
+<div id="tosOverlay" class="hidden fixed inset-0 z-[80] items-center justify-center bg-[rgba(30,20,8,.62)] p-3 backdrop-blur-sm sm:p-4"
      role="dialog" aria-modal="true" aria-labelledby="tosTitle">
   <div class="tos-card">
     <div class="tos-head">
@@ -248,53 +382,115 @@
       </p>
       <div class="mt-3 flex flex-col gap-2.5 sm:flex-row">
         <button type="button" id="tosDecline" class="btn btn-ghost flex-1 py-3 text-sm">Decline</button>
-        <button type="button" id="tosAgree" class="btn btn-gold flex-1 py-3 text-sm">I Agree — Enter the Realm</button>
+        <form method="post" action="{% url 'game:accept_terms' %}" class="flex-1">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <button type="submit" id="tosAgree" class="btn btn-gold w-full py-3 text-sm">
+            I Agree — Enter the Realm
+          </button>
+        </form>
       </div>
     </div>
   </div>
 </div>
+
 <script>
   (function () {
     "use strict";
-    var KEY = "rof:tos-accepted-v2";
+
+    var signedIn = {{ signed_in|yesno:"true,false" }};
+    var termsAccepted = {{ terms_accepted|yesno:"true,false" }};
+    var autoTos = {{ auto_tos|yesno:"true,false" }};
+    var initialAuth = "{{ auth_mode|escapejs }}";
+
     var enter = document.getElementById("enterRealmBtn");
-    var overlay = document.getElementById("tosOverlay");
-    var agree = document.getElementById("tosAgree");
-    var decline = document.getElementById("tosDecline");
-    if (!enter || !overlay || !agree) return;
+    var authOverlay = document.getElementById("authOverlay");
+    var tosOverlay = document.getElementById("tosOverlay");
+    var authClose = document.getElementById("authClose");
+    var tosDecline = document.getElementById("tosDecline");
+    var tosAgree = document.getElementById("tosAgree");
+    var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-auth-tab]"));
+    var panels = Array.prototype.slice.call(document.querySelectorAll("[data-auth-panel]"));
 
-    function open() {
-      overlay.classList.remove("hidden");
-      overlay.classList.add("flex");
-      agree.focus();
+    function show(el, focus) {
+      el.classList.remove("hidden");
+      el.classList.add("flex");
+      if (focus) focus.focus();
     }
-    function close() {
-      overlay.classList.add("hidden");
-      overlay.classList.remove("flex");
-      enter.focus();
-    }
-    function accepted() {
-      try { return window.sessionStorage.getItem(KEY) === "1"; } catch (err) { return false; }
+    function hide(el) {
+      el.classList.add("hidden");
+      el.classList.remove("flex");
     }
 
-    enter.addEventListener("click", function () {
-      if (accepted()) {
+    function setTab(mode) {
+      tabs.forEach(function (tab) {
+        var on = tab.dataset.authTab === mode;
+        tab.classList.toggle("is-active", on);
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      panels.forEach(function (panel) {
+        panel.hidden = panel.dataset.authPanel !== mode;
+      });
+    }
+
+    function openAuth(mode) {
+      setTab(mode || "login");
+      show(authOverlay);
+      var active = authOverlay.querySelector("[data-auth-panel]:not([hidden]) input");
+      if (active) active.focus();
+    }
+    function closeAuth() {
+      hide(authOverlay);
+      if (enter) enter.focus();
+    }
+
+    function openTos() {
+      show(tosOverlay);
+      if (tosAgree) tosAgree.focus();
+    }
+    function closeTos() {
+      hide(tosOverlay);
+      if (enter) enter.focus();
+    }
+
+    if (enter) {
+      enter.addEventListener("click", function () {
+        if (!signedIn) { openAuth("login"); return; }
+        if (!termsAccepted) { openTos(); return; }
         window.location.href = enter.dataset.href;
-        return;
-      }
-      open();
+      });
+    }
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () { setTab(tab.dataset.authTab); });
     });
-    agree.addEventListener("click", function () {
-      try { window.sessionStorage.setItem(KEY, "1"); } catch (err) { /* private mode */ }
-      window.location.href = enter.dataset.href;
+    document.querySelectorAll("[data-auth-switch]").forEach(function (btn) {
+      btn.addEventListener("click", function () { setTab(btn.dataset.authSwitch); });
     });
-    decline.addEventListener("click", close);
-    overlay.addEventListener("click", function (event) {
-      if (event.target === overlay) close();
-    });
+
+    if (authClose) authClose.addEventListener("click", closeAuth);
+    if (tosDecline) tosDecline.addEventListener("click", closeTos);
+    if (authOverlay) {
+      authOverlay.addEventListener("click", function (event) {
+        if (event.target === authOverlay) closeAuth();
+      });
+    }
+    if (tosOverlay) {
+      tosOverlay.addEventListener("click", function (event) {
+        if (event.target === tosOverlay) closeTos();
+      });
+    }
     document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && !overlay.classList.contains("hidden")) close();
+      if (event.key !== "Escape") return;
+      if (authOverlay && !authOverlay.classList.contains("hidden")) closeAuth();
+      if (tosOverlay && !tosOverlay.classList.contains("hidden")) closeTos();
     });
+
+    if (initialAuth) {
+      openAuth(initialAuth);
+    } else if (autoTos && !termsAccepted) {
+      openTos();
+    }
   })();
 </script>
 {% endblock %}

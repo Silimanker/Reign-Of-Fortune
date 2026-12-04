@@ -8,7 +8,6 @@
     --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
     --spacing: 0.25rem;
     --container-md: 28rem;
-    --container-2xl: 42rem;
     --text-xs: 0.75rem;
     --text-xs--line-height: calc(1 / 0.75);
     --text-sm: 0.875rem;
@@ -293,6 +292,9 @@
   }
   .z-\[70\] {
     z-index: 70;
+  }
+  .z-\[80\] {
+    z-index: 80;
   }
   .order-3 {
     order: 3;
@@ -677,6 +679,12 @@
       border-color: color-mix(in oklab, var(--color-ember) 40%, transparent);
     }
   }
+  .border-gold\/30 {
+    border-color: color-mix(in srgb, #8b5e14 30%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-gold) 30%, transparent);
+    }
+  }
   .border-gold\/40 {
     border-color: color-mix(in srgb, #8b5e14 40%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -760,6 +768,12 @@
   }
   .bg-gold {
     background-color: var(--color-gold);
+  }
+  .bg-gold\/5 {
+    background-color: color-mix(in srgb, #8b5e14 5%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-gold) 5%, transparent);
+    }
   }
   .bg-gold\/10 {
     background-color: color-mix(in srgb, #8b5e14 10%, transparent);
@@ -1032,6 +1046,10 @@
     --tw-font-weight: var(--font-weight-semibold);
     font-weight: var(--font-weight-semibold);
   }
+  .tracking-\[0\.2em\] {
+    --tw-tracking: 0.2em;
+    letter-spacing: 0.2em;
+  }
   .tracking-\[0\.3em\] {
     --tw-tracking: 0.3em;
     letter-spacing: 0.3em;
@@ -1241,6 +1259,9 @@
     }
     .hover\:text-gold:hover {
       color: var(--color-gold);
+    }
+    .hover\:text-gold-dk:hover {
+      color: var(--color-gold-dk);
     }
     .hover\:text-gold-lt:hover {
       color: var(--color-gold-lt);
@@ -2697,6 +2718,185 @@
     transform: none;
   }
 }
+.splash-account {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid rgba(83, 52, 15, 0.32);
+  border-radius: 3px;
+  background: rgba(255, 248, 228, 0.55);
+}
+.splash-account-name {
+  max-width: 14rem;
+  overflow: hidden;
+  color: #3d260c;
+  font-family: var(--font-serif);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.splash-account-balance {
+  color: #62400a;
+  font-size: 0.72rem;
+}
+.splash-account-out {
+  color: #6b4a12;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.splash-account-out:hover {
+  color: #3d260c;
+}
+.auth-card {
+  width: min(470px, 95vw);
+  max-height: min(92vh, 780px);
+  overflow-y: auto;
+  padding: clamp(1.2rem, 3vw, 1.65rem);
+  border: 1px solid rgba(151, 121, 75, 0.6);
+  border-radius: 6px;
+  background: linear-gradient(170deg, rgba(255, 251, 242, 1), rgba(246, 236, 216, 1)), repeating-linear-gradient(90deg, rgba(103, 74, 31, 0.02) 0 1px, transparent 1px 5px);
+  box-shadow: 0 0 0 1px rgba(255, 248, 228, 0.5), 0 44px 90px -30px rgba(40, 26, 8, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  animation: tos-in 0.3s var(--ease-silk) both;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 94, 20, 0.45) transparent;
+}
+.auth-close {
+  display: grid;
+  flex: none;
+  height: 2rem;
+  width: 2rem;
+  place-items: center;
+  border: 1px solid rgba(151, 121, 75, 0.4);
+  border-radius: 2px;
+  color: #6b4a12;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.auth-close:hover {
+  background: rgba(139, 94, 20, 0.08);
+  color: #3d260c;
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  margin-top: 1.1rem;
+  padding: 0.28rem;
+  border: 1px solid rgba(151, 121, 75, 0.35);
+  border-radius: 4px;
+  background: rgba(229, 212, 178, 0.35);
+}
+.auth-tab {
+  padding: 0.55rem 0.5rem;
+  border-radius: 2px;
+  color: #827056;
+  font-family: var(--font-serif);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.auth-tab.is-active {
+  background: #fffaf0;
+  color: #6b4a12;
+  box-shadow: 0 1px 3px rgba(72, 48, 17, 0.18);
+}
+.auth-form {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+.auth-form[hidden] {
+  display: none;
+}
+.auth-errors {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgba(163, 58, 38, 0.35);
+  border-radius: 3px;
+  background: rgba(163, 58, 38, 0.07);
+}
+.auth-errors p, .auth-error {
+  color: #a33a26;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+.auth-inline-link {
+  color: #8b5e14;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-legal {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed rgba(151, 121, 75, 0.32);
+  color: #827056;
+  font-size: 0.62rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.pay-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(30, 20, 8, 0.62);
+  backdrop-filter: blur(4px);
+}
+.pay-sheet {
+  width: min(400px, 92vw);
+  padding: 1.6rem 1.5rem;
+  border: 1px solid rgba(151, 121, 75, 0.6);
+  border-radius: 6px;
+  background: linear-gradient(170deg, rgba(255, 251, 242, 1), rgba(246, 236, 216, 1));
+  box-shadow: 0 0 0 1px rgba(255, 248, 228, 0.5), 0 44px 90px -30px rgba(40, 26, 8, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  text-align: center;
+  animation: tos-in 0.25s var(--ease-silk) both;
+}
+.pay-spinner {
+  display: grid;
+  height: 2.8rem;
+  width: 2.8rem;
+  margin: 0 auto;
+  place-items: center;
+  border: 1px solid rgba(139, 94, 20, 0.45);
+  border-radius: 50%;
+  color: #8b5e14;
+  font-family: var(--font-xianxia);
+  font-size: 1.3rem;
+  animation: pay-spin 1.6s linear infinite;
+}
+.pay-track {
+  height: 4px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(151, 121, 75, 0.25);
+}
+.pay-track span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9d6b1d, #e4c47e, #9d6b1d);
+  transition: width 0.7s ease;
+}
+@keyframes pay-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .slot-cell {
     transition: none;
@@ -2708,7 +2908,10 @@
   .splash-top, .splash-content, .splash-foot, .result-pop {
     animation: none !important;
   }
-  .tos-card {
+  .tos-card, .auth-card, .pay-sheet {
+    animation: none !important;
+  }
+  .pay-spinner {
     animation: none !important;
   }
   .tribulation-overlay.is-open, .tribulation-overlay.is-open .tribulation-flash, .tribulation-overlay.is-open .tribulation-bolt, .tribulation-card, .tribulation-seal {

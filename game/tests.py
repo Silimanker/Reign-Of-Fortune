@@ -4,12 +4,15 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from . import slots, wallet
 from .models import GameRound, Transaction
+
+User = get_user_model()
 
 
 class SlotEngineTests(SimpleTestCase):
@@ -66,9 +69,217 @@ class SlotEngineTests(SimpleTestCase):
         )
 
 
-class SpinFlowTests(TestCase):
+class WalletMixin:
+    password = "celestial-2026"
+
+    def make_player(self, *, accepted=True, email="cultivator@example.com"):
+        self.user = User.objects.create_user(
+            username=email,
+            email=email,
+            password=self.password,
+            first_name="Test Cultivator",
+        )
+        self.player = wallet.player_for(self.user)
+        if accepted:
+            wallet.accept_terms(self.player)
+            self.player.refresh_from_db()
+        return self.user
+
+
+class AccountFlowTests(WalletMixin, TestCase):
+    def test_registration_creates_a_player_and_holds_the_terms_gate(self):
+        response = self.client.post(reverse("game:register"), {
+            "name": "Lin Yue",
+            "email": "lin@example.com",
+            "password": "moonlit-2026",
+            "confirm": "moonlit-2026",
+        })
+
+        self.assertRedirects(response, reverse("game:splash"))
+        user = User.objects.get(username="lin@example.com")
+        self.assertEqual(user.first_name, "Lin Yue")
+        player = user.player
+        self.assertIsNone(player.terms_accepted_at)
+        self.assertEqual(player.spirit_stones, wallet.STARTING_STONES)
+        self.assertIn("_auth_user_id", self.client.session)
+
+        # Signed in, but the terms gate still blocks the game.
+        self.assertRedirects(self.client.get(reverse("game:menu")), reverse("game:splash"))
+
+    def test_registration_rejects_a_duplicate_email(self):
+        self.make_player()
+
+        response = self.client.post(reverse("game:register"), {
+            "name": "Someone Else",
+            "email": "cultivator@example.com",
+            "password": "moonlit-2026",
+            "confirm": "moonlit-2026",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "already exists")
+
+    def test_login_rejects_a_bad_password(self):
+        self.make_player()
+
+        response = self.client.post(reverse("game:sign_in"), {
+            "email": "cultivator@example.com",
+            "password": "wrong-password",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Email or password is incorrect.")
+
+    def test_login_redirects_into_the_sanctum_when_terms_are_accepted(self):
+        self.make_player()
+
+        response = self.client.post(reverse("game:sign_in"), {
+            "email": "cultivator@example.com",
+            "password": self.password,
+        })
+
+        self.assertRedirects(response, reverse("game:menu"))
+
+    def test_login_redirects_to_the_terms_gate_when_not_yet_accepted(self):
+        self.make_player(accepted=False)
+
+        response = self.client.post(reverse("game:sign_in"), {
+            "email": "cultivator@example.com",
+            "password": self.password,
+        })
+
+        self.assertRedirects(response, reverse("game:splash"))
+        self.assertRedirects(self.client.get(reverse("game:menu")), reverse("game:splash"))
+
+    def test_accepting_terms_records_the_timestamp_and_opens_the_sanctum(self):
+        self.make_player(accepted=False)
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse("game:accept_terms"))
+
+        self.assertRedirects(response, reverse("game:menu"))
+        self.player.refresh_from_db()
+        self.assertIsNotNone(self.player.terms_accepted_at)
+
+    def test_signing_out_clears_the_session(self):
+        self.make_player()
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse("game:sign_out"))
+
+        self.assertRedirects(response, reverse("game:splash"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_spin_api_requires_authentication_and_accepted_terms(self):
+        anonymous = self.client.post(
+            reverse("game:spin"),
+            data=json.dumps({"mode": "green-lotus", "stake": 10}),
+            content_type="application/json",
+        )
+        self.assertEqual(anonymous.status_code, 401)
+
+        self.make_player(accepted=False)
+        self.client.force_login(self.user)
+        locked = self.client.post(
+            reverse("game:spin"),
+            data=json.dumps({"mode": "green-lotus", "stake": 10}),
+            content_type="application/json",
+        )
+        self.assertEqual(locked.status_code, 403)
+
+
+class PaymentFlowTests(WalletMixin, TestCase):
     def setUp(self):
-        self.player = wallet.ensure_player()
+        self.make_player()
+        self.client.force_login(self.user)
+
+    def test_top_up_page_offers_the_processing_sheet(self):
+        page = self.client.get(reverse("game:topup"))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'id="payOverlay"')
+        self.assertContains(page, "Contacting")
+        self.assertNotContains(page, "Prototype build")
+
+    def test_top_up_credits_the_ring_and_writes_the_ledger(self):
+        response = self.client.post(reverse("game:topup_submit"), {
+            "amount": "500",
+            "method": "GCash",
+            "account": "09171234567",
+        })
+
+        self.assertRedirects(response, reverse("game:ring"))
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.spirit_stones, Decimal("5500.00"))
+
+        txn = Transaction.objects.filter(
+            player=self.player, kind=Transaction.Kind.TOPUP).get()
+        self.assertEqual(txn.amount, Decimal("500.00"))
+        self.assertEqual(txn.status, Transaction.Status.DONE)
+        self.assertIn("4567", txn.note)
+
+    def test_top_up_rejects_an_amount_below_the_minimum(self):
+        response = self.client.post(reverse("game:topup_submit"), {
+            "amount": "50",
+            "method": "GCash",
+        })
+
+        self.assertRedirects(response, reverse("game:topup"))
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.spirit_stones, wallet.STARTING_STONES)
+        self.assertFalse(Transaction.objects.filter(
+            player=self.player, kind=Transaction.Kind.TOPUP).exists())
+
+    def test_cashout_debits_the_ring_and_queues_a_pending_payout(self):
+        response = self.client.post(reverse("game:cashout_submit"), {
+            "amount": "200",
+            "method": "Maya",
+            "account_name": "Test Cultivator",
+            "account": "09179876543",
+        })
+
+        self.assertRedirects(response, reverse("game:ring"))
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.spirit_stones, Decimal("4800.00"))
+
+        txn = Transaction.objects.filter(
+            player=self.player, kind=Transaction.Kind.CASHOUT).get()
+        self.assertEqual(txn.status, Transaction.Status.PENDING)
+        self.assertEqual(txn.amount, Decimal("200.00"))
+        self.assertIn("Maya", txn.note)
+        self.assertIn("6543", txn.note)
+
+    def test_cashout_requires_a_verified_destination(self):
+        response = self.client.post(reverse("game:cashout_submit"), {
+            "amount": "200",
+            "method": "Maya",
+            "account_name": "",
+            "account": "",
+        })
+
+        self.assertRedirects(response, reverse("game:ring"))
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.spirit_stones, wallet.STARTING_STONES)
+        self.assertFalse(Transaction.objects.filter(
+            player=self.player, kind=Transaction.Kind.CASHOUT).exists())
+
+    def test_cashout_cannot_exceed_the_balance(self):
+        response = self.client.post(reverse("game:cashout_submit"), {
+            "amount": "99999",
+            "method": "GCash",
+            "account_name": "Test Cultivator",
+            "account": "09179876543",
+        })
+
+        self.assertRedirects(response, reverse("game:ring"))
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.spirit_stones, wallet.STARTING_STONES)
+
+
+class SpinFlowTests(WalletMixin, TestCase):
+    def setUp(self):
+        self.make_player()
+        self.client.force_login(self.user)
 
     @staticmethod
     def feature_result():
@@ -142,6 +353,7 @@ class SpinFlowTests(TestCase):
     def test_slot_page_provides_working_csrf_token(self, mocked_spin):
         mocked_spin.return_value = self.feature_result()
         client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
         page = client.get(reverse("game:slot", args=["green-lotus"]))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Auto-roll limit")
@@ -168,7 +380,8 @@ class SpinFlowTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(response.json()["ok"])
         self.assertEqual(GameRound.objects.count(), 0)
-        self.assertEqual(Transaction.objects.count(), 0)
+        self.assertFalse(Transaction.objects.filter(
+            player=self.player, kind=Transaction.Kind.STAKE).exists())
 
     @patch("game.slots.spin")
     def test_non_winning_spin_returns_its_actual_grid(self, mocked_spin):
@@ -245,7 +458,10 @@ class SpinFlowTests(TestCase):
         self.assertEqual(GameRound.objects.count(), 0)
 
 
-class TableAssetTests(TestCase):
+class TableAssetTests(WalletMixin, TestCase):
+    def setUp(self):
+        self.make_player()
+
     def test_every_table_resolves_its_art_plaque_and_loop(self):
         for mode in slots.MODES:
             for url in (mode.art, mode.button, mode.music):
@@ -254,6 +470,7 @@ class TableAssetTests(TestCase):
                     self.assertIsNotNone(finders.find(path))
 
     def test_trials_page_links_each_table_plaque(self):
+        self.client.force_login(self.user)
         page = self.client.get(reverse("game:modes"))
 
         self.assertEqual(page.status_code, 200)
@@ -263,6 +480,7 @@ class TableAssetTests(TestCase):
                 self.assertContains(page, mode.button)
 
     def test_slot_page_uses_the_table_art_and_loop(self):
+        self.client.force_login(self.user)
         mode = slots.MODES[0]
         page = self.client.get(reverse("game:slot", args=[mode.slug]))
 
@@ -285,10 +503,14 @@ class TableAssetTests(TestCase):
         self.assertContains(page, "data-music-audio")
         self.assertContains(page, settings.STATIC_URL + "game/audio/landing_page.mp3")
 
-    def test_splash_serves_the_full_terms_before_entering(self):
+    def test_splash_serves_the_full_terms_and_account_access(self):
         page = self.client.get(reverse("game:splash"))
 
         self.assertContains(page, "Terms of Service &amp; Disclaimer")
         self.assertContains(page, "PAGCOR")
         self.assertContains(page, "Data Privacy Act")
-        self.assertNotContains(page, "prototype")
+        self.assertContains(page, 'id="authOverlay"')
+        self.assertContains(page, 'id="tosOverlay"')
+        self.assertNotContains(page, "Prototype build")
+        self.assertNotContains(page, "social-casino")
+        self.assertNotContains(page, "no real money")
