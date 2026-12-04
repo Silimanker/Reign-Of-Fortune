@@ -1,7 +1,3 @@
-"""Slot spin service: validation, payout, ledger, bonus features.
-
-Replaces the old roulette-based services.py entirely.
-"""
 
 from __future__ import annotations
 
@@ -18,22 +14,16 @@ TransactionKind = Transaction.Kind
 
 CENT = Decimal("0.01")
 
-FAVOR_STEP = 8         # fortune-favor fills faster on the slot (more spins per session)
+FAVOR_STEP = 8
 FAVOR_MAX  = 100
-FAVOR_BONUS = Decimal("0.25")   # 25 % bonus payout on next hit when meter is full
-
+FAVOR_BONUS = Decimal("0.25")
 
 class SpinError(Exception):
-    """Raised for anything the player is not allowed to do."""
+    pass
 
 
 def _money(value) -> Decimal:
     return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
-
-
-# --------------------------------------------------------------------------- #
-# Validation
-# --------------------------------------------------------------------------- #
 
 def _validate(mode: engine.Mode, stake, player: Player) -> Decimal:
     try:
@@ -49,11 +39,6 @@ def _validate(mode: engine.Mode, stake, player: Player) -> Decimal:
     if stake > player.spirit_stones:
         raise SpinError("Your wallet cannot cover that stake.")
     return stake
-
-
-# --------------------------------------------------------------------------- #
-# Spin → result → JSON response
-# --------------------------------------------------------------------------- #
 
 def perform_spin(player: Player, mode: engine.Mode, stake,
                  forced: dict | None = None) -> dict:
@@ -72,8 +57,6 @@ def perform_spin(player: Player, mode: engine.Mode, stake,
             favor_boost = (total_payout * FAVOR_BONUS).quantize(CENT, ROUND_HALF_UP)
             total_payout += favor_boost
 
-        # Deduct stake, then credit the base win and the trigger in one INSERT
-        # instead of two or three separate ledger round trips.
         test_tag = " (test)" if forced else ""
         now = timezone.now()
         ledger: list[Transaction] = []
@@ -91,7 +74,6 @@ def perform_spin(player: Player, mode: engine.Mode, stake,
         locked.spirit_stones = _money(locked.spirit_stones - stake)
         add_entry(TransactionKind.STAKE, stake, f"{mode.name} – spin{test_tag}")
 
-        # Keep the feature trigger's ledger entry separate without double-counting it.
         trigger_pay = min(
             total_payout,
             _money(feat.get("triggerPay", 0)) if feat else Decimal("0.00"),
@@ -109,7 +91,6 @@ def perform_spin(player: Player, mode: engine.Mode, stake,
 
         Transaction.objects.bulk_create(ledger)
 
-        # Fortune Favor meter
         if favor_ready:
             locked.fortune_favor = 0
         elif is_win:
@@ -121,7 +102,6 @@ def perform_spin(player: Player, mode: engine.Mode, stake,
             "spirit_stones", "fortune_favor", "updated_at",
         ])
 
-        # Persist a light summary to GameRound
         first_grid = result["base"]["initial_grid"]
         first_sym = first_grid[0] if first_grid else "spirit_leaf"
         feature_outcome = {}
@@ -172,7 +152,6 @@ def perform_spin(player: Player, mode: engine.Mode, stake,
                            total_payout, favor_boost, favor_ready,
                            forced is not None)
 
-
 def _win_note(mode: engine.Mode, result: dict, feat) -> str:
     cascades = result["base"]["cascades"]
     parts = [f"{mode.name}"]
@@ -182,9 +161,7 @@ def _win_note(mode: engine.Mode, result: dict, feat) -> str:
         parts.append(f"Heavenly Tribulation ×{feat['played']} spins")
     return " – ".join(parts)
 
-
 def _serialise_steps(steps) -> list[dict]:
-    """Turn engine cascade steps into JSON-safe objects for the reels."""
     return [
         {
             "grid":   step["grid"],
@@ -196,23 +173,18 @@ def _serialise_steps(steps) -> list[dict]:
         for step in steps
     ]
 
-
 def _build_response(player: Player, mode: engine.Mode,
                     stake: Decimal, result: dict, feat,
                     total_payout: Decimal, favor_boost: Decimal,
                     favor_was_full: bool, forced: bool = False) -> dict:
-    """Build the JSON payload returned to the browser."""
     base  = result["base"]
     steps = base["steps"]
 
-    # Serialise each cascade step for the frontend animator
     cascade_data = _serialise_steps(steps)
 
     feature_data = None
     if feat:
-        # The free spins are already resolved on the server. Send the real
-        # grids and cascade steps so the browser can roll each one through
-        # the reels instead of only showing a summary.
+
         feature_spins = []
         for index, spin in enumerate(feat.get("spins", []), start=1):
             spin_steps = spin.get("steps") or []
@@ -245,7 +217,6 @@ def _build_response(player: Player, mode: engine.Mode,
 
     scatter_count = base["scatters"]
 
-    # Win-banner message
     if result["win"]:
         if feat:
             msg = (f"Heavenly Tribulation! {feat['granted']} free spins, "

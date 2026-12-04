@@ -18,7 +18,6 @@ from .helpers import safe_next_url
 
 LANDING_TRACK = "game/audio/landing_page.mp3"
 
-
 def splash_context(request, *, auth_form=None, auth_mode=""):
     has_landing = finders.find(LANDING_TRACK) is not None
     player = wallet.player_for_request(request)
@@ -36,7 +35,6 @@ def splash_context(request, *, auth_form=None, auth_mode=""):
         "next": safe_next_url(request),
     }
 
-
 @require_GET
 def splash(request):
     auth_mode = request.GET.get("auth", "")
@@ -47,7 +45,6 @@ def splash(request):
         "game/splash.html",
         splash_context(request, auth_mode=auth_mode),
     )
-
 
 def sign_in(request):
     if request.user.is_authenticated:
@@ -84,7 +81,6 @@ def sign_in(request):
         splash_context(request, auth_form=form, auth_mode="login"),
     )
 
-
 def register(request):
     if request.user.is_authenticated:
         return redirect("game:splash")
@@ -112,13 +108,11 @@ def register(request):
         splash_context(request, auth_form=form, auth_mode="register"),
     )
 
-
 @require_POST
 def sign_out(request):
     logout(request)
     messages.success(request, "You have left the realm. Your wallet is safe until you return.")
     return redirect("game:splash")
-
 
 @login_required
 def account_settings(request):
@@ -171,7 +165,6 @@ def account_settings(request):
         "delete_form": delete_form,
         "pending": wallet.pending_cashout(player) if player else None,
     })
-
 
 @login_required
 @require_POST

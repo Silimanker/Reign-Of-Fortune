@@ -9,7 +9,6 @@ from django.views.decorators.http import require_POST
 from .. import engine, services
 from ..services import wallet
 
-
 @require_POST
 def spin(request):
     if not request.user.is_authenticated:
@@ -48,7 +47,6 @@ def spin(request):
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
 
     return JsonResponse(result)
-
 
 def parse_forced_grid(raw) -> dict | None:
     if not isinstance(raw, dict):

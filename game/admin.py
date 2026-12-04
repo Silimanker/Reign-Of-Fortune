@@ -2,7 +2,6 @@ from django.contrib import admin
 
 from .models import GameRound, Player, Transaction
 
-
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
     list_display = (
@@ -11,13 +10,11 @@ class PlayerAdmin(admin.ModelAdmin):
     )
     search_fields = ("name", "user__email", "user__username")
 
-
 @admin.register(Transaction)
 class TransactionAdmin(admin.ModelAdmin):
     list_display = ("created_at", "player", "kind", "amount", "balance_after", "status")
     list_filter = ("kind", "status")
     search_fields = ("player__name", "player__user__email", "note")
-
 
 @admin.register(GameRound)
 class GameRoundAdmin(admin.ModelAdmin):

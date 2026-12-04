@@ -1,14 +1,8 @@
 @import "tailwindcss";
 
-/* Templates and the small vanilla-JS bundle are the only class sources. */
 @source "../../../templates";
 @source "../js";
 
-/* ------------------------------------------------------------------ *
- * Local display type
- * Ma Shan Zheng is the brush-calligraphy voice; Cormorant Garamond is
- * the quieter engraved-serif voice that carries the English title.
- * ------------------------------------------------------------------ */
 @font-face {
   font-family: "Cormorant Garamond";
   src: url("../fonts/cormorant-garamond-latin-400-normal.woff2") format("woff2");
@@ -53,11 +47,6 @@
   unicode-range: U+4ED9, U+547D, U+5929, U+7DE3, U+8CA1, U+904B;
 }
 
-/* ------------------------------------------------------------------ *
- * Reign of Fortune tokens
- * Classic xianxia paper-and-ink palette: warm rice paper, deep ink,
- * cinnabar and jade accents. Gold is the unifying metal, not a neon.
- * ------------------------------------------------------------------ */
 @theme {
   --color-ink: #f0e5cd;
   --color-ink-2: #f7efdd;
@@ -93,8 +82,7 @@
     background-color: var(--color-ink);
     color: var(--color-mist);
     font-family: var(--font-sans);
-    /* Rice-paper washes: warm light from above, a faint gold dusting,
-       and a barely-visible laid-paper grain. */
+
     background-image:
       radial-gradient(1100px 640px at 16% -12%, rgba(255, 252, 242, 0.92), transparent 64%),
       radial-gradient(900px 520px at 92% 2%, rgba(162, 112, 35, 0.11), transparent 66%),
@@ -115,7 +103,7 @@
 }
 
 @layer components {
-  /* ---------- type ---------- */
+
   .title-display {
     font-family: var(--font-display);
     font-weight: 700;
@@ -136,7 +124,6 @@
     letter-spacing: -0.01em;
   }
 
-  /* ---------- surfaces ---------- */
   .panel {
     background:
       linear-gradient(168deg, rgba(255, 251, 242, 0.96), rgba(247, 238, 220, 0.98)),
@@ -148,10 +135,6 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
 
-  /* Sanctum tiles: a lacquered wood moulding with a gold filet, so the
-     cards read as framed panels instead of paper floating on paper.
-     The rings are stacked inset shadows: wood grain bands, a dark
-     engraving line, then the gold inlay and an inner paper lip. */
   .frame-tile {
     position: relative;
     border: 1px solid rgba(74, 48, 24, 0.72);
@@ -170,7 +153,6 @@
     border-color: rgba(139, 94, 20, 0.85);
   }
 
-  /* Dao medallion sitting in the trials tile, clear of the bottom-aligned text. */
   .tile-emblem {
     position: absolute;
     top: 1.1rem;
@@ -189,7 +171,6 @@
     border-top: 1px solid var(--color-line);
   }
 
-  /* ---------- buttons: pill for actions, keeps shape on :active ---------- */
   .btn {
     position: relative;
     display: inline-flex;
@@ -241,7 +222,6 @@
     color: var(--color-gold-dk);
   }
 
-  /* ---------- inputs: label sits above, never placeholder-as-label ---------- */
   .field {
     width: 100%;
     background: rgba(255, 251, 242, 0.76);
@@ -271,7 +251,6 @@
     margin-bottom: 0.4rem;
   }
 
-  /* ---------- chips & badges ---------- */
   .chip {
     display: inline-flex;
     align-items: center;
@@ -292,7 +271,7 @@
     color: var(--color-gold-dk);
     background: rgba(139, 94, 20, 0.08);
   }
-  /* ---------- bet panel controls ---------- */
+
   .tab {
     border-bottom: 1px solid transparent;
     border-radius: 0;
@@ -365,7 +344,6 @@
     background: var(--color-ink-3);
   }
 
-  /* ---------- header lockup & primary nav ---------- */
   .brand-lockup {
     display: inline-flex;
     align-items: center;
@@ -427,7 +405,6 @@
     background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
   }
 
-  /* ---------- text tabs (table switchers) ---------- */
   .text-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -463,11 +440,6 @@
   }
 }
 
-/* ------------------------------------------------------------------ *
- * Win popup — a centred, symbol-themed receipt for the high ladder.
- * The inline banner still carries the plain result; this layer is the
- * flourish reserved for Demon Core through Phoenix Feather.
- * ------------------------------------------------------------------ */
 .win-popup {
   --popup-accent: #8b5e14;
   --popup-glow: rgba(139, 94, 20, 0.4);
@@ -580,7 +552,6 @@
   text-transform: uppercase;
 }
 
-/* Per-symbol accents and entrances. */
 .win-popup--demon_core {
   --popup-accent: #a33a26;
   --popup-glow: rgba(163, 58, 38, 0.46);
@@ -660,12 +631,6 @@
   100% { transform: none; }
 }
 
-/* ------------------------------------------------------------------ *
- * Slot grid cells
- * ------------------------------------------------------------------ */
-/* Keep the 6x5 board short enough that the stake and Invoke button sit
-   close to it on short laptop screens, where the board would otherwise
-   fill the whole viewport. It still grows to 46rem on tall desktop. */
 #slotGrid {
   width: min(100%, clamp(18rem, calc((100dvh - 16rem) * 6 / 5), 48rem));
   margin-inline: auto;
@@ -690,7 +655,7 @@
   from { transform: translateY(-22%); filter: blur(2px); opacity: 0.55; }
   to { transform: translateY(0); filter: blur(0); opacity: 1; }
 }
-/* A column has landed: drop the last symbol into place with a short bounce. */
+
 .slot-cell.slot-settle {
   animation: slot-settle 0.2s var(--ease-silk) both;
 }
@@ -700,7 +665,6 @@
   100% { transform: none; }
 }
 
-/* Result banner drops in over the grid. */
 .result-pop {
   animation: pop 0.5s var(--ease-silk) both;
 }
@@ -709,13 +673,6 @@
   to { opacity: 1; transform: none; }
 }
 
-/* ------------------------------------------------------------------ *
- * Table art, plaques & music
- * The client-supplied illustrations sit behind the play screen under a
- * parchment veil, so the table has its own weather without losing the
- * warm paper the panels are built on. The matching plaque is the entry
- * button for that table.
- * ------------------------------------------------------------------ */
 .mode-stage {
   position: relative;
   isolation: isolate;
@@ -809,7 +766,7 @@
   outline: 2px solid var(--color-gold);
   outline-offset: 3px;
 }
-/* The menu card is one big link; light the plaque when the card is hovered. */
+
 .group:hover .plaque {
   filter: brightness(1.08) saturate(1.04);
 }
@@ -892,9 +849,7 @@
 .music-toggle.is-muted [data-sfx-off] {
   display: block;
 }
-/* The landing dock sits in the bottom-right corner. The header already
-   carries the account chip on the right, so keeping the dock there made the
-   two overlap on laptop widths. */
+
 .splash-body .music-dock {
   top: auto;
   right: clamp(26px, 4.5vw, 64px);
@@ -913,11 +868,6 @@
   }
 }
 
-/* ------------------------------------------------------------------ *
- * Splash — a bright, lacquered-gold xianxia prologue.
- * The supplied background stays luminous; ivory haze and bronze ink do
- * the legibility work instead of a dark scrim.
- * ------------------------------------------------------------------ */
 .splash-body {
   background: #e4c882;
 }
@@ -1125,9 +1075,7 @@
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 0.9;
-  /* The gradient is clipped to the padding box, so a tight line-height
-     left the descender of "g" unpainted. Pad the box past it and pull the
-     following element back up so the spacing is unchanged. */
+
   padding-bottom: 0.24em;
   margin-bottom: -0.18em;
 }
@@ -1186,8 +1134,7 @@
   font-style: italic;
   line-height: 1.55;
   text-wrap: balance;
-  /* The artwork is busiest right behind the lede: a pale halo keeps the
-     italic readable without putting a box over the painting. */
+
   text-shadow:
     0 1px 2px rgba(255, 250, 232, 0.92),
     0 0 14px rgba(255, 250, 232, 0.72),
@@ -1283,12 +1230,6 @@
   }
 }
 
-/* ------------------------------------------------------------------ *
- * Heavenly Tribulation
- * A full-screen storm: violet void, three lightning bolts, a gold-edged
- * plaque that lands with a shockwave. Kept in plain CSS so the effect
- * costs nothing at load time.
- * ------------------------------------------------------------------ */
 .tribulation-overlay {
   position: fixed;
   inset: 0;
@@ -1512,9 +1453,6 @@
   100% { opacity: 1; transform: none; }
 }
 
-/* ------------------------------------------------------------------ *
- * Terms gate on the landing page
- * ------------------------------------------------------------------ */
 .tos-card {
   display: flex;
   flex-direction: column;
@@ -1617,9 +1555,6 @@
   to   { opacity: 1; transform: none; }
 }
 
-/* ------------------------------------------------------------------ *
- * Account access on the landing page
- * ------------------------------------------------------------------ */
 .splash-account {
   display: flex;
   align-items: center;
@@ -1750,9 +1685,6 @@
   text-align: center;
 }
 
-/* ------------------------------------------------------------------ *
- * Deposit / withdrawal processing sheet
- * ------------------------------------------------------------------ */
 .pay-overlay {
   position: fixed;
   inset: 0;
@@ -1808,9 +1740,6 @@
   to { transform: rotate(360deg); }
 }
 
-/* Readability floor for the tiny utility sizes used across the realm.
-   Tailwind generates the arbitrary values per template; these rules keep
-   labels, chips and meta text legible without restructuring each screen. */
 .text-\[10px\] {
   font-size: 0.75rem;
   line-height: 1.35;
@@ -1820,7 +1749,6 @@
   line-height: 1.4;
 }
 
-/* Honour the OS setting: no drifting motes, no long animations. */
 @media (prefers-reduced-motion: reduce) {
   .slot-cell { transition: none; }
   .slot-cell.slot-spinning,

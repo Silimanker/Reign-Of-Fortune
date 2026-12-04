@@ -1,4 +1,3 @@
-"""Account forms used by the landing-page auth modal."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from django.db import transaction as db_transaction
 from .services import wallet
 
 User = get_user_model()
-
 
 class RegisterForm(forms.Form):
     name = forms.CharField(max_length=60, min_length=2)
@@ -26,9 +24,7 @@ class RegisterForm(forms.Form):
         return name
 
     def clean_email(self):
-        # The unique constraint on the username is the real guard. Checking
-        # here with a second SELECT would add another round trip to a database
-        # that lives in another region; the insert reports a duplicate instead.
+
         return (self.cleaned_data["email"] or "").strip().lower()
 
     def clean(self):
@@ -42,8 +38,7 @@ class RegisterForm(forms.Form):
     def save(self):
         email = self.cleaned_data["email"]
         try:
-            # One transaction: user, wallet and welcome credit all commit
-            # together, with no nested savepoint from get_or_create.
+
             with db_transaction.atomic():
                 user = User.objects.create_user(
                     username=email,
@@ -56,14 +51,12 @@ class RegisterForm(forms.Form):
             raise ValidationError("An account with this email already exists.")
         return user
 
-
 class LoginForm(forms.Form):
     email = forms.EmailField(max_length=150)
     password = forms.CharField(max_length=128)
 
     def clean_email(self):
         return (self.cleaned_data["email"] or "").strip().lower()
-
 
 class ProfileForm(forms.Form):
     name = forms.CharField(max_length=60, min_length=2)
@@ -73,7 +66,6 @@ class ProfileForm(forms.Form):
         if len(name) < 2:
             raise ValidationError("Enter a name of at least two characters.")
         return name
-
 
 class ChangePasswordForm(forms.Form):
     current_password = forms.CharField(max_length=128, strip=False)
@@ -104,7 +96,6 @@ class ChangePasswordForm(forms.Form):
         self.user.set_password(self.cleaned_data["new_password"])
         self.user.save(update_fields=["password"])
         return self.user
-
 
 class DeleteAccountForm(forms.Form):
     password = forms.CharField(max_length=128, strip=False)

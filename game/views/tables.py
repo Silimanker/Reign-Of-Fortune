@@ -11,7 +11,6 @@ from ..models import GameRound
 from ..services import wallet
 from .helpers import terms_required
 
-
 @terms_required
 def menu(request):
     player = wallet.player_for_request(request)
@@ -22,13 +21,11 @@ def menu(request):
         "recent": recent,
     })
 
-
 @terms_required
 def modes(request):
     return render(request, "game/modes.html", {
         "modes_info": [{"mode": mode} for mode in engine.MODES],
     })
-
 
 @terms_required
 def slot_screen(request, slug):
@@ -85,7 +82,6 @@ def slot_screen(request, slug):
         "beta_tools": settings.BETA_TOOLS,
     })
 
-
 def stake_steps(mode, player) -> list[tuple[str, int]]:
     balance = int(player.spirit_stones)
     candidates = [mode.min_stake, mode.max_stake // 4, mode.max_stake // 2, mode.max_stake]
@@ -99,7 +95,6 @@ def stake_steps(mode, player) -> list[tuple[str, int]]:
             seen.add(value)
             steps.append((f"{value:,}", value))
     return steps[:4]
-
 
 @terms_required
 def paytable(request):

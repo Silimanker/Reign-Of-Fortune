@@ -8,7 +8,6 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from ..services import wallet
 
-
 def safe_next_url(request) -> str:
     candidate = (request.POST.get("next") or request.GET.get("next") or "").strip()
     if candidate and url_has_allowed_host_and_scheme(
@@ -18,7 +17,6 @@ def safe_next_url(request) -> str:
     ):
         return candidate
     return ""
-
 
 def terms_required(view):
     @login_required

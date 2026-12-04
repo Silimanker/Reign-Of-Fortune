@@ -6,14 +6,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-
 class Player(models.Model):
-    """One cultivator account: profile, Spirit Stone wallet and loss meter.
-
-    The ``spirit_stones`` column is the wallet. Every change to it is paired
-    with a row in :class:`Transaction`, so the balance can always be rebuilt
-    from the ledger.
-    """
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -25,7 +18,7 @@ class Player(models.Model):
     )
     name = models.CharField(max_length=60, default="Cultivator")
     spirit_stones = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("5000.00"))
-    fortune_favor = models.PositiveSmallIntegerField(default=0)  # 0-100, loss meter
+    fortune_favor = models.PositiveSmallIntegerField(default=0)
     charm_active = models.BooleanField(default=False)
     free_spins = models.PositiveSmallIntegerField(default=0)
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
@@ -44,16 +37,13 @@ class Player(models.Model):
 
     @property
     def php(self) -> Decimal:
-        """1 Spirit Stone = 1 Philippine Peso, per the economy spec."""
         return self.spirit_stones
 
     @property
     def accepts_bets(self) -> bool:
         return self.terms_accepted_at is not None
 
-
 class Transaction(models.Model):
-    """Append-only ledger. Every balance change lands here."""
 
     class Kind(models.TextChoices):
         TOPUP = "topup", "Top-Up"
@@ -81,9 +71,7 @@ class Transaction(models.Model):
     def __str__(self) -> str:
         return f"{self.get_kind_display()} {self.amount}"
 
-
 class GameRound(models.Model):
-    """One completed slot spin and a compact summary of any bonus feature."""
 
     player = models.ForeignKey(Player, on_delete=models.CASCADE, related_name="rounds")
     mode_slug = models.CharField(max_length=40)
@@ -117,8 +105,7 @@ class GameRound(models.Model):
 
     @property
     def result_icon(self) -> str:
-        """Icon filename for ``result_key``, or "" when the symbol has none."""
         from . import engine
 
-        symbol = slots.SYMBOL_BY_KEY.get(self.result_key)
+        symbol = engine.SYMBOL_BY_KEY.get(self.result_key)
         return symbol.icon if symbol else ""

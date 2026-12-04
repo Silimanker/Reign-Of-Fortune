@@ -10,7 +10,7 @@
 <div class="mode-stage" style="--mode-art:url('{{ mode.art }}')">
 <div class="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-7">
 
-  {# ── table header ── #}
+  
   <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
     <div class="flex items-center gap-3">
       <a href="{% url 'game:modes' %}" class="btn btn-ghost px-3.5 py-2 text-xs">&larr; Trials</a>
@@ -38,9 +38,9 @@
     {% endcomment %}
     <div class="contents min-[960px]:col-start-1 min-[960px]:row-start-1 min-[960px]:flex min-[960px]:flex-col min-[960px]:gap-4">
 
-      {# ── 6×5 slot grid ── #}
+      
       <section class="panel frame-tile order-1 overflow-hidden p-4 sm:p-5">
-        {# bonus-state bar #}
+        
         <div id="bonusBar" class="hidden mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet/50 bg-violet/10 px-4 py-2.5"
              role="status" aria-live="polite">
           <div class="flex items-center gap-2">
@@ -61,7 +61,7 @@
           </div>
         </div>
 
-        {# the grid #}
+        
         <div id="slotGrid"
              class="grid grid-cols-6 gap-1.5 sm:gap-2"
              aria-label="6 by 5 slot grid"
@@ -79,7 +79,7 @@
           </div>
         </div>
 
-        {# cascade / win banner #}
+        
         <div id="winBanner" class="hidden mt-4 overflow-hidden rounded-xl border border-jade/50 bg-jade/10 px-4 py-3">
           <div class="flex items-center justify-between gap-3">
             <div>
@@ -93,14 +93,14 @@
           </div>
         </div>
 
-        {# loss banner #}
+        
         <div id="lossBanner" class="hidden mt-4 overflow-hidden rounded-xl border border-line bg-ink-2/60 px-4 py-3">
           <p class="text-sm text-mist-dim" id="lossMsg">The cultivator endures.</p>
         </div>
       </section>
 
       {% if beta_tools %}
-      {# ── beta outcome tester ── #}
+      
       <section class="panel frame-tile order-3 border-dashed border-gold/40 p-4 sm:p-5">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -146,7 +146,7 @@
       </section>
       {% endif %}
 
-      {# ── fortune favor meter ── #}
+      
       <section class="panel frame-tile order-4 grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
         <div>
           <div class="flex items-baseline justify-between gap-2">
@@ -171,7 +171,7 @@
         </div>
       </section>
 
-      {# ── recent spins ── #}
+      
       <section class="panel frame-tile order-5 p-4 sm:p-5">
         <div class="flex items-baseline justify-between gap-3">
           <h2 class="title-display text-sm text-mist">Recent spins</h2>
@@ -197,12 +197,12 @@
           {% endfor %}
         </ul>
       </section>
-    </div>{# end left col #}
+    </div>
 
-    {# ══════════════════ RIGHT COLUMN – stake + spin ══════════════════ #}
+    
     <div class="panel frame-tile order-2 flex flex-col p-4 sm:p-5 min-[960px]:col-start-2 min-[960px]:row-start-1">
 
-      {# paytable quick-ref #}
+      
       <div class="order-6 mb-5 mt-5 min-[960px]:mt-6">
         <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-mist-faint">Paytable (×stake)</p>
         <div class="mt-2">
@@ -211,7 +211,7 @@
         <p class="mt-2 text-[10px] text-mist-faint">Matching symbols: 8&ndash;9 / 10&ndash;11 / 12+</p>
       </div>
 
-      {# stake #}
+      
       <div class="rule pt-5">
         <div class="flex items-baseline justify-between gap-3">
           <label class="label !mb-0" for="stakeInput">Stake per spin</label>
@@ -233,13 +233,13 @@
         </p>
       </div>
 
-      {# potential win display #}
+      
       <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-ink-2/70 px-4 py-3">
         <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist-faint">Phoenix top tier</span>
         <span class="num text-lg font-semibold text-gold-lt" id="winPotential">—</span>
       </div>
 
-      {# spin button #}
+      
       <button type="button" id="spinBtn"
               class="btn btn-gold mt-4 w-full py-4 text-[15px] tracking-[0.16em] uppercase">
         <span id="spinLabel">Invoke the Grid</span>
@@ -268,7 +268,7 @@
         </p>
       </div>
 
-      {# scatter info #}
+      
       <div class="rule mt-5 pt-5">
         <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-mist-faint">Special symbols</p>
         <div class="mt-3 space-y-2.5">
@@ -291,9 +291,9 @@
       </div>
     </div>
 
-  </div>{# end grid #}
+  </div>
 </div>
-</div>{# end mode stage #}
+</div>
 
 <div id="winPopup" class="win-popup" role="status" aria-live="polite" aria-atomic="true">
   <div class="win-popup-card">

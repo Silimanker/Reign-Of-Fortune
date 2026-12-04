@@ -1,18 +1,5 @@
-/*
- * Reign of Fortune - one music session for the whole app.
- *
- * Browsers refuse to start audio before a gesture, so the first pointer or
- * key press arms playback. The mute preference survives reloads in
- * localStorage; the playback position survives navigation in sessionStorage,
- * so a screen resumes its loop where it left off instead of restarting.
- *
- * There is exactly one owner of the audio session at a time. Every page
- * claims it on load (even a page with no music), and every other open
- * document hears the change through a storage event and stops immediately.
- * That covers the back/forward cache, a second tab, and any missed
- * navigation event. pagehide, freeze and visibilitychange are kept as
- * extra stop paths.
- */
+
+
 (function () {
   "use strict";
 
@@ -33,7 +20,7 @@
     try {
       window.localStorage.setItem(key, value);
     } catch (err) {
-      /* storage can be unavailable in private windows */
+
     }
   }
 
@@ -41,7 +28,7 @@
     try {
       window.localStorage.removeItem(key);
     } catch (err) {
-      /* ignore */
+
     }
   }
 
@@ -53,9 +40,6 @@
     if (storageGet(OWNER_KEY) === token) storageRemove(OWNER_KEY);
   }
 
-  // Claim the session before anything else, so a screen without music (the
-  // sanctum, a paytable, the title screen) still silences the loop that was
-  // playing on the screen before it.
   claim();
 
   var dock = document.querySelector("[data-music]");
@@ -92,7 +76,7 @@
         JSON.stringify({ src: src, t: audio.currentTime })
       );
     } catch (err) {
-      /* ignore */
+
     }
   }
 
@@ -105,8 +89,7 @@
   }
 
   function attempt() {
-    // A background tab should not start a loop while another screen is in
-    // front of the player.
+
     if (document.visibilityState === "hidden") return;
     if (storageGet(OWNER_KEY) !== token) claim();
     if (!audio.paused) {
@@ -136,8 +119,6 @@
     });
   }
 
-  // Stop this screen's loop and remember where it was, so returning to the
-  // screen continues the track instead of starting a second copy.
   function stopPlayback() {
     writePosition();
     if (!audio.paused) audio.pause();
@@ -188,7 +169,6 @@
     release();
   });
 
-  // A loop must never outlive the screen that owns it.
   window.addEventListener("pagehide", function () {
     stopPlayback();
     release();
@@ -202,8 +182,6 @@
     attempt();
   });
 
-  // Another document took the session: stop at once, even if this page is
-  // still sitting in the back/forward cache or in another tab.
   window.addEventListener("storage", function (event) {
     if (event.key !== OWNER_KEY) return;
     if (!event.newValue || event.newValue === token) return;
@@ -214,8 +192,7 @@
     if (document.visibilityState === "hidden") {
       stopPlayback();
     } else {
-      // Becoming the visible screen takes the session back, even if another
-      // tab claimed it while this one was in the background.
+
       claim();
       if (started) attempt();
     }

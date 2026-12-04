@@ -1,9 +1,3 @@
-"""Spirit Stone wallet and ledger helpers.
-
-The ``Player`` row holds the balance (the wallet) and ``Transaction`` is the
-append-only ledger. Every add or subtract - stake, win, bonus, top-up,
-cashout, reset - goes through :func:`record` so the two never drift.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +15,6 @@ TOPUP_MAX = Decimal("100000.00")
 TOPUP_METHODS = ("GCash", "Maya", "GrabPay", "Bank Transfer")
 CASHOUT_METHODS = ("GCash", "Maya", "Bank Transfer")
 
-
 def display_name(user) -> str:
     name = (user.first_name or "").strip()
     if name:
@@ -29,14 +22,7 @@ def display_name(user) -> str:
     email = (getattr(user, "email", "") or user.get_username()).strip()
     return (email.split("@")[0] or "Cultivator")[:60]
 
-
 def create_player(user) -> Player:
-    """Create the wallet for a brand-new account with its welcome credit.
-
-    Registration knows the player cannot exist yet, so this skips the
-    ``get_or_create`` SELECT and its savepoint. The caller should wrap the
-    user and wallet inserts in one transaction.
-    """
     player = Player.objects.create(
         user=user,
         name=display_name(user),
@@ -47,9 +33,7 @@ def create_player(user) -> Player:
            note="Welcome credit – new cultivator")
     return player
 
-
 def player_for(user) -> Player:
-    """Return the wallet for ``user``, creating it with a welcome credit once."""
     if user is None or not getattr(user, "is_authenticated", False):
         raise ValueError("A signed-in user is required for a wallet.")
 
@@ -71,14 +55,7 @@ def player_for(user) -> Player:
                    note="Welcome credit – new cultivator")
     return player
 
-
 def player_for_request(request) -> Player | None:
-    """Resolve the wallet once per request.
-
-    The auth backend selects ``user.player`` already, so the common path costs
-    no extra query. The result is cached on the request because the context
-    processor, the terms decorator and the view all ask for it.
-    """
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return None
@@ -94,7 +71,6 @@ def player_for_request(request) -> Player | None:
     request._rof_player = player
     return player
 
-
 def record(player: Player, kind: str, amount, note: str = "",
            status: str = Transaction.Status.DONE) -> Transaction:
     return Transaction.objects.create(
@@ -105,7 +81,6 @@ def record(player: Player, kind: str, amount, note: str = "",
         note=note,
         status=status,
     )
-
 
 def top_up(player: Player, amount: Decimal, method: str,
            account: str = "") -> Transaction:
@@ -123,7 +98,6 @@ def top_up(player: Player, amount: Decimal, method: str,
                      note=f"{method}{masked} – Spirit Stone top-up")
     player.spirit_stones = locked.spirit_stones
     return txn
-
 
 def cash_out(player: Player, amount: Decimal, method: str,
              account: str = "", account_name: str = "") -> Transaction:
@@ -144,14 +118,12 @@ def cash_out(player: Player, amount: Decimal, method: str,
     player.spirit_stones = locked.spirit_stones
     return txn
 
-
 def pending_cashout(player: Player) -> Transaction | None:
     return (Transaction.objects
             .filter(player=player, kind=Transaction.Kind.CASHOUT,
                     status=Transaction.Status.PENDING)
             .order_by("-created_at")
             .first())
-
 
 def accept_terms(player: Player) -> Player:
     from django.utils import timezone
@@ -161,9 +133,7 @@ def accept_terms(player: Player) -> Player:
         player.save(update_fields=["terms_accepted_at", "updated_at"])
     return player
 
-
 def reset_player(player: Player) -> Player:
-    """Fresh ring and clean ledger for one account. Handy mid-demo."""
     with db_transaction.atomic():
         locked = Player.objects.select_for_update().get(pk=player.pk)
         locked.spirit_stones = STARTING_STONES

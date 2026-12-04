@@ -1,10 +1,5 @@
-/*
- * Shared audio preferences for music and sound effects.
- *
- * Stored as one JSON object so the settings page, the music dock and the
- * effects engine always agree. Same-tab changes dispatch `rof:audio`; other
- * tabs hear the usual `storage` event.
- */
+
+
 (function () {
   "use strict";
 
@@ -42,11 +37,11 @@
       prefs.musicMuted = Boolean(stored.musicMuted);
       prefs.sfxMuted = Boolean(stored.sfxMuted);
     } else {
-      /* Carry over the old single music-mute flag. */
+
       try {
         prefs.musicMuted = window.localStorage.getItem(LEGACY_MUSIC_MUTE) === "1";
       } catch (err) {
-        /* ignore */
+
       }
     }
     return prefs;
@@ -66,7 +61,7 @@
     try {
       window.localStorage.setItem(KEY, JSON.stringify(next));
     } catch (err) {
-      /* storage can be unavailable in private windows */
+
     }
     window.dispatchEvent(new CustomEvent("rof:audio", { detail: next }));
     return next;

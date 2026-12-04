@@ -1,30 +1,3 @@
-"""
-Reign of Fortune - scatter-pay slot engine.
-
-Grid: 6 columns x 5 rows = 30 cells, every cell drawn independently from a
-weighted symbol distribution (the model Sweet Bonanza / Gates of Olympus use).
-
-A symbol pays wherever it appears, as long as 8 or more of it are on screen::
-
-    8-9   -> pays[0]
-    10-11 -> pays[1]
-    12+   -> pays[2]
-
-Winning cells are removed, the columns collapse, fresh symbols drop in and the
-grid is scored again. That cascade repeats until nothing pays.
-
-House margin lives in the *reel distribution*, never in the paytable. Each
-table owns one number - ``royal_mass`` - the share of the 30 cells spent on
-the four J-A tiles (J Q K A) that barely pay. Push it up and the expensive
-ladder symbols get rare; push it down and they flood the grid. The tuner
-(``scripts/tune_slots.py``) bisects that one number per table until the
-measured return lands on the table's RTP target.
-
-Four or more scatters (Yin-Yang Emblem + Heavenly Lightning Seal, counted
-across the whole cascade chain) open the Heavenly Tribulation: 10-25 free
-spins where a multiplier grows on every cascade and the Flying Sword turns
-wild for the rest of the bonus.
-"""
 
 from __future__ import annotations
 
@@ -33,10 +6,6 @@ import random
 from dataclasses import dataclass
 
 from django.templatetags.static import static
-
-# --------------------------------------------------------------------------- #
-# Grid geometry
-# --------------------------------------------------------------------------- #
 
 COLS = 6
 ROWS = 5
@@ -64,16 +33,14 @@ SCATTER_KEY = "dao_emblem"
 TRIGGER_KEY = "heavenly_tribulation"
 WILD_KEY = "flying_sword"
 
-SCATTER_MIN = 4            # 4+ anywhere opens the bonus
-BONUS_MULT_STEP = 1        # multiplier growth per cascade during the bonus
+SCATTER_MIN = 4
+BONUS_MULT_STEP = 1
 BONUS_MULT_CAP = 5
-BONUS_RETRIGGER = 5        # extra spins when 4+ scatters land inside the bonus
+BONUS_RETRIGGER = 5
 BONUS_MAX_SPINS = 40
 
-# Scatter mass is a design constant: it fixes how often the bonus opens.
 SCATTER_MASS = 0.032
 SCATTER_MIX = {SCATTER_KEY: 21.0, TRIGGER_KEY: 11.0}
-
 
 @dataclass(frozen=True)
 class Symbol:
@@ -81,9 +48,9 @@ class Symbol:
     name: str
     tier: str
     color: str
-    pays: tuple[float, float, float]      # 8-9, 10-11, 12+
-    icon: str = ""                        # png filename, empty for glyph-only tiles
-    glyph: str = ""                       # rendered instead of an icon
+    pays: tuple[float, float, float]
+    icon: str = ""
+    glyph: str = ""
     note: str = ""
 
     @property
@@ -98,9 +65,6 @@ class Symbol:
     def pays_anything(self) -> bool:
         return not self.scatter
 
-
-# The four J-A tiles are pure weight: they keep the ladder above them
-# rare enough to be affordable, while still paying enough to feel alive.
 ROYALS: tuple[Symbol, ...] = (
     Symbol("royal_j", "J Tile", TIER_ROYAL, "#737b8c", (0.4, 1.0, 2.5),
            "j.png", "", "The lowest hand on the mountain."),
@@ -112,8 +76,6 @@ ROYALS: tuple[Symbol, ...] = (
            "a.png", "", "The strongest of the four J-A tiles."),
 )
 
-# The eight ladder symbols, with the paytable exactly as written in the
-# game document (values are multiples of the stake, in Spirit Stones).
 LADDER: tuple[Symbol, ...] = (
     Symbol("spirit_leaf", "Spirit Leaf", TIER_LOW, "#155e46", (2.5, 7.5, 20.0),
            "spirit_leaf.png", "", "A common herb. Cheap, constant, comforting."),
@@ -147,7 +109,6 @@ GRID_KEYS: tuple[str, ...] = tuple(s.key for s in SYMBOLS)
 PAYS_SYMBOLS: tuple[Symbol, ...] = ROYALS + LADDER
 BONUS_SYMBOLS: tuple[Symbol, ...] = SCATTERS
 
-# Relative reel shape. Fixed by design; only the group masses move.
 ROYAL_SHAPE = {"royal_j": 30.0, "royal_q": 28.0, "royal_k": 26.0, "royal_a": 24.0}
 LADDER_SHAPE = {
     "spirit_leaf": 26.0, "gathering_flower": 19.0, "jade_bamboo": 15.0,
@@ -155,17 +116,7 @@ LADDER_SHAPE = {
     "flying_sword": 5.0, "phoenix_feather": 3.0,
 }
 
-
-# --------------------------------------------------------------------------- #
-# Reel weights
-# --------------------------------------------------------------------------- #
-
 def reel_weights(royal_mass: float) -> tuple[float, ...]:
-    """Cell probability for every symbol, aligned with ``GRID_KEYS``.
-
-    ``royal_mass`` is the share of the grid spent on J-A tiles; the ladder
-    takes everything left over after the scatter mass is reserved.
-    """
     ladder_mass = 1.0 - SCATTER_MASS - royal_mass
     raw: dict[str, float] = {}
 
@@ -183,25 +134,15 @@ def reel_weights(royal_mass: float) -> tuple[float, ...]:
 
     return tuple(raw[k] for k in GRID_KEYS)
 
-
 def draw_grid(weights: tuple[float, ...], count: int = CELLS) -> list[str]:
     return random.choices(GRID_KEYS, weights=weights, k=count)
 
-
 def forced_grid(weights: tuple[float, ...], symbol: str, count: int) -> list[str]:
-    """A test grid holding exactly ``count`` copies of ``symbol``.
-
-    Only the beta outcome tester calls this. The remaining cells are drawn
-    from the normal distribution with ``symbol`` excluded, so the requested
-    count is exact — which matters most for the scatter tiers. Cascades and
-    the bonus then behave exactly as they would on a real spin.
-    """
     count = max(0, min(CELLS, int(count)))
-    # Forcing a scatter should give an exact scatter tier, so both scatter
-    # symbols are held out of the fill; every other symbol is held out alone.
+
     excluded = {SCATTER_KEY, TRIGGER_KEY} if symbol in (SCATTER_KEY, TRIGGER_KEY) else {symbol}
     pool = [(key, weight) for key, weight in zip(GRID_KEYS, weights) if key not in excluded]
-    if not pool:                       # a single-symbol game would be a bug
+    if not pool:
         pool = list(zip(GRID_KEYS, weights))
     keys = [key for key, _ in pool]
     odds = [weight for _, weight in pool]
@@ -209,11 +150,6 @@ def forced_grid(weights: tuple[float, ...], symbol: str, count: int) -> list[str
     grid.extend([symbol] * count)
     random.shuffle(grid)
     return grid
-
-
-# --------------------------------------------------------------------------- #
-# Modes
-# --------------------------------------------------------------------------- #
 
 @dataclass(frozen=True)
 class Mode:
@@ -225,11 +161,10 @@ class Mode:
     min_stake: int
     max_stake: int
     description: str
-    royal_mass: float = 0.30            # tuned per table, see scripts/tune_slots.py
-    pay_scale: float = 1.0              # >1 pays bigger but lands less often
-    top_scale: float = 1.0              # extra boost on the rare 12+ tier
+    royal_mass: float = 0.30
+    pay_scale: float = 1.0
+    top_scale: float = 1.0
 
-    # Filled in by the tuner: measured numbers quoted on the paytable page.
     sim_rtp: float = 0.0
     sim_hit_rate: float = 0.0
     sim_profit_rate: float = 0.0
@@ -270,8 +205,6 @@ class Mode:
     def weights(self) -> tuple[float, ...]:
         return reel_weights(self.royal_mass)
 
-    # Presentation assets live beside the engine so every screen can resolve
-    # the same table art, plaque and loop from one slug.
     @property
     def art(self) -> str:
         return static(f"game/img/mode-{self.slug}.jpg")
@@ -283,7 +216,6 @@ class Mode:
     @property
     def music(self) -> str:
         return static(f"game/audio/{self.slug}.mp3")
-
 
 MODES: tuple[Mode, ...] = (
     Mode("green-lotus", "Green Lotus Hall", "Outer Sect", "Gentle", 0.96, 10, 500,
@@ -308,13 +240,10 @@ MODES: tuple[Mode, ...] = (
 
 MODE_BY_SLUG = {m.slug: m for m in MODES}
 
-
 def get_mode(slug: str) -> Mode | None:
     return MODE_BY_SLUG.get(slug)
 
-
 def display_symbols(mode: Mode) -> list[dict]:
-    """Symbols with this table's payout scale applied, for templates."""
     scale = mode.pay_scale
     return [
         {

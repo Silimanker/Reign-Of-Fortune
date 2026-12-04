@@ -11,7 +11,6 @@ from ..models import Transaction
 from ..services import wallet
 from .helpers import terms_required
 
-
 @terms_required
 def topup(request):
     return render(request, "game/topup.html", {
@@ -20,7 +19,6 @@ def topup(request):
         "topup_min": wallet.TOPUP_MIN,
         "topup_max": wallet.TOPUP_MAX,
     })
-
 
 @require_POST
 def topup_submit(request):
@@ -58,7 +56,6 @@ def topup_submit(request):
     )
     return redirect("game:ring")
 
-
 @terms_required
 def wallet_screen(request):
     player = wallet.player_for_request(request)
@@ -76,7 +73,6 @@ def wallet_screen(request):
         "methods": wallet.CASHOUT_METHODS,
         "pending": pending,
     })
-
 
 @require_POST
 def cashout_submit(request):
@@ -122,7 +118,6 @@ def cashout_submit(request):
         f"{method}. Reference {txn.pk:06d}. Processing time is 1–2 banking days.",
     )
     return redirect("game:ring")
-
 
 @login_required
 @require_POST

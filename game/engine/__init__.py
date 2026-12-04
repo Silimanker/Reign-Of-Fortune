@@ -1,4 +1,3 @@
-"""Public surface of the slot engine."""
 
 from .symbols import (
     COLS,

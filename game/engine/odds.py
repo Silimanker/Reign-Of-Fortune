@@ -30,7 +30,6 @@ from .outcomes import (
 )
 
 def binom_at_least(p: float, n: int = CELLS, low: int = 8) -> float:
-    """P(Binomial(n, p) >= low), exact."""
     if p <= 0:
         return 0.0
     if p >= 1:
@@ -42,16 +41,12 @@ def binom_at_least(p: float, n: int = CELLS, low: int = 8) -> float:
         prob += keep
     return min(prob, 1.0)
 
-
 def binom_tier(p: float, count: int, n: int = CELLS) -> float:
-    """Exact P(Binomial(n, p) == count)."""
     if p <= 0:
         return 0.0
     return math.comb(n, count) * p**count * (1 - p) ** (n - count)
 
-
 def symbol_stats(mode: Mode) -> list[dict]:
-    """Per-symbol probability, hit rate and stake return for one table."""
     weights = dict(zip(GRID_KEYS, mode.weights))
     scale = mode.pay_scale
     rows: list[dict] = []
@@ -83,11 +78,8 @@ def symbol_stats(mode: Mode) -> list[dict]:
         })
     return rows
 
-
 def base_rtp(mode: Mode) -> float:
-    """Expected return of one paid grid before any cascade or feature."""
     return sum(row["return_pct"] for row in symbol_stats(mode)) / 100.0
-
 
 def scatter_stats(mode: Mode) -> dict:
     weights = dict(zip(GRID_KEYS, mode.weights))
@@ -100,13 +92,7 @@ def scatter_stats(mode: Mode) -> dict:
         "trigger_pct": round(binom_at_least(p, low=SCATTER_MIN) * 100, 3),
     }
 
-
-# --------------------------------------------------------------------------- #
-# Simulation (used by the tuner and quoted on the paytable)
-# --------------------------------------------------------------------------- #
-
 def simulate(mode: Mode, spins: int = 60_000, seed: int = 20261102) -> dict:
-    """Monte-Carlo the whole game - cascades, bonus, retriggers included."""
     rng = random.Random(seed)
     weights = mode.weights
 
@@ -167,12 +153,10 @@ def simulate(mode: Mode, spins: int = 60_000, seed: int = 20261102) -> dict:
         "spins": spins,
     }
 
-
 def _sim_chain(grid: list[str], stake: float, weights: tuple[float, ...],
                rng: random.Random, start_mult: float, cap: float,
                wild: str | None, pay_scale: float = 1.0,
                top_scale: float = 1.0) -> dict:
-    """``resolve_chain`` with an injectable RNG, for the tuner."""
     total = 0.0
     mult = start_mult
     scatters = scatter_count(grid)

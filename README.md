@@ -110,18 +110,50 @@ npm run css:watch    # rebuild on change
 ```
 reign/                 Django project (settings, urls, wsgi)
 game/
-  slots.py             Scatter-pay engine: reel weights, scoring, bonus, tuner maths
-  services.py          Spin resolution, ledger writes, bonus features
-  wallet.py            Accounts, welcome credit, top-up / cashout / reset
-  forms.py             Landing-page registration and sign-in forms
-  views.py             Screens, auth, terms gate + JSON spin endpoint
+  engine/              Scatter-pay maths, no database access
+    symbols.py         Grid geometry, symbols, pay tables, the three tables
+    outcomes.py        Tier scoring, cascades, free spins, one resolved spin
+    odds.py            Derived return per symbol, hit rate, Monte-Carlo
+  services/            Domain logic between the engine and the controllers
+    spins.py           Stake validation, payout, ledger writes, bonus features
+    wallet.py          Accounts, welcome credit, top-up / cashout / reset
+  views/               Controllers, one module per screen family
+    access.py          Landing page, sign-in, register, settings, terms gate
+    funds.py           Top up, wallet ledger, cashout, demo reset
+    tables.py          Sanctum, trial list, play screen, paytable
+    api.py             JSON spin endpoint
+    helpers.py         Terms guard and safe redirect target
   models.py            Player, Transaction, GameRound
+  forms.py             Landing-page registration and sign-in forms
+  templatetags/
+    formats.py         compact_money display filter
   templates/game/      Django templates
-  static/game/         Tailwind input, built CSS, JS, the 10 symbol icons
+  static/game/         Assets: src/ (Tailwind source) + css/, js/, icons/, img/, audio/, fonts/, buttons/
 scripts/
   tune_slots.py        Bisects each table's reel mix until measured RTP hits target
   probe_slots.py       Quick RTP / hit-rate sweep while tuning
 ```
+
+## Code conventions
+
+- **Python uses `snake_case`** for functions, methods, variables and module
+  names. This is the documented alternative to camelCase: PEP 8, the Django
+  framework, its ORM field names and its import paths all assume it, and
+  mixed-case identifiers would break convention-based loading.
+- **JavaScript uses `camelCase`** for functions, variables and object keys,
+  matching the DOM and browser APIs the reels talk to. Values that are fixed
+  at load time stay `SCREAMING_SNAKE_CASE` (`POPUP_TIERS`, `REEL_COUNT`).
+- **CSS classes and HTML attributes use `kebab-case`**, which is the only
+  form Tailwind utilities can generate and the form already used in the markup.
+- **Database fields use `snake_case`**, following Django model conventions.
+- **Names are spelled out** rather than abbreviated (`player_for_request`,
+  `stake_steps`, `safe_next_url`, `parse_forced_grid`), and helpers receive
+  what they work on as parameters instead of reading module or request state.
+- **Related declarations are grouped** and separated by a blank line: engine
+  geometry, then pay tiers, then symbol keys, then tuning constants; wallet
+  limits, then channel lists.
+- **Submitted source carries no comments or docstrings**; names and this
+  README carry the explanation.
 
 ## Tests
 

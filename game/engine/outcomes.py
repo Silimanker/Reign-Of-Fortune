@@ -30,20 +30,12 @@ def count_tier(count: int) -> str | None:
         return PAY_TIER_10
     return PAY_TIER_12
 
-
 def tier_index(count: int) -> int:
     return 0 if count <= 9 else (1 if count <= 11 else 2)
-
 
 def evaluate(grid: list[str], wild: str | None = None,
              pay_scale: float = 1.0,
              top_scale: float = 1.0) -> tuple[list[dict], set[int]]:
-    """Score one grid.
-
-    Returns the winning clusters and the set of cell indexes to remove.
-    When ``wild`` is set (the bonus) Flying Swords substitute for any ladder
-    symbol that already appears at least once naturally.
-    """
     counts: dict[str, int] = {}
     for key in grid:
         counts[key] = counts.get(key, 0) + 1
@@ -74,7 +66,6 @@ def evaluate(grid: list[str], wild: str | None = None,
     wins.sort(key=lambda w: -w["mult"])
     return wins, cells
 
-
 def scatter_count(grid: list[str]) -> int:
     n = 0
     for key in grid:
@@ -82,9 +73,7 @@ def scatter_count(grid: list[str]) -> int:
             n += 1
     return n
 
-
 def refill(grid: list[str], removed: set[int], weights: tuple[float, ...]) -> list[str]:
-    """Collapse the surviving cells to the floor of each column, drop new ones in."""
     out = list(grid)
     for c in range(COLS):
         keep = [grid[r * COLS + c] for r in range(ROWS) if (r * COLS + c) not in removed]
@@ -94,23 +83,16 @@ def refill(grid: list[str], removed: set[int], weights: tuple[float, ...]) -> li
             out[r * COLS + c] = column[r]
     return out
 
-
-# --------------------------------------------------------------------------- #
-# Cascade chains
-# --------------------------------------------------------------------------- #
-
 def resolve_chain(grid: list[str], stake: float, weights: tuple[float, ...],
                   *, start_mult: float = 1.0, mult_cap: float = 1.0,
                   wild: str | None = None,
                   pay_scale: float = 1.0,
                   top_scale: float = 1.0) -> dict:
-    """Play one grid to exhaustion: score, remove, collapse, repeat."""
     initial_grid = list(grid)
     steps: list[dict] = []
     total = 0.0
     mult = start_mult
-    # Scatters are read off the grid as it first lands; symbols that tumble in
-    # afterwards can win, but they cannot open the bonus a second time.
+
     scatters = scatter_count(grid)
 
     for _ in range(MAX_CASCADES):
@@ -144,7 +126,6 @@ def resolve_chain(grid: list[str], stake: float, weights: tuple[float, ...],
         "cascades": len(steps),
     }
 
-
 def free_spins_for(count: int) -> int:
     if count < SCATTER_MIN:
         return 0
@@ -156,17 +137,10 @@ def free_spins_for(count: int) -> int:
         return 20
     return 25
 
-
 def scatter_pay(count: int) -> float:
-    """Cash paid for the scatters themselves, as a multiple of the stake."""
     if count < SCATTER_MIN:
         return 0.0
     return {4: 2.0, 5: 5.0, 6: 10.0}.get(count, 25.0)
-
-
-# --------------------------------------------------------------------------- #
-# The Heavenly Tribulation bonus
-# --------------------------------------------------------------------------- #
 
 def play_feature(stake: float, weights: tuple[float, ...], trigger_count: int,
                  rng_seed: int | None = None, pay_scale: float = 1.0,
@@ -208,11 +182,6 @@ def play_feature(stake: float, weights: tuple[float, ...], trigger_count: int,
         "total": round(total, 2),
         "bestMult": max([s["mult"] for s in spins], default=1.0),
     }
-
-
-# --------------------------------------------------------------------------- #
-# One paid spin
-# --------------------------------------------------------------------------- #
 
 def spin(mode: Mode, stake: float, forced: dict | None = None) -> dict:
     weights = mode.weights

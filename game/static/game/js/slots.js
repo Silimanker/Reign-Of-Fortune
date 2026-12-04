@@ -1,14 +1,5 @@
-/* Reign of Fortune – scatter-pay slot controller
- *
- * The server owns all outcomes. This file:
- *   1. Sends a spin request with the chosen stake.
- *   2. Rolls each reel column down and settles it on the server's grid.
- *   3. Highlights winning cells, collapses them, and repeats.
- *   4. Replays every free spin of a Heavenly Tribulation automatically.
- *   5. Shows banners and updates the wallet display.
- *
- * No randomness happens here. The JS is purely cosmetic.
- */
+
+
 (function () {
   "use strict";
 
@@ -16,7 +7,6 @@
   if (!cfgEl) return;
   var cfg = JSON.parse(cfgEl.textContent);
 
-  /* ── element refs ── */
   var spinBtn      = document.getElementById("spinBtn");
   var spinLabel    = document.getElementById("spinLabel");
   var stakeInput   = document.getElementById("stakeInput");
@@ -61,11 +51,9 @@
   var betaCount = document.getElementById("betaCount");
   var betaStatus = document.getElementById("betaStatus");
 
-  /* ── symbol lookup (from server config) ── */
   var symMap = {};
   cfg.symbols.forEach(function (s) { symMap[s.key] = s; });
 
-  /* The five ladder symbols that earn their own centred popup. */
   var POPUP_TIERS = {
     demon_core: 1,
     talisman: 2,
@@ -74,7 +62,6 @@
     phoenix_feather: 5
   };
 
-  /* ── state ── */
   var state = {
     spinning: false,
     balance:  cfg.player.balance,
@@ -88,14 +75,10 @@
     featureRun: null,
   };
 
-  /* ──────────────── helpers ──────────────── */
-
   function money(v) {
     return Number(v).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  /* Header and wallet chips stay one line even at nine figures. The exact
-     figure lives in a title tooltip and on the wallet page. */
   function compactMoney(v) {
     var n = Number(v) || 0;
     var abs = Math.abs(n);
@@ -129,8 +112,6 @@
     setTimeout(function () { el.remove(); }, 6000);
   }
 
-  /* A cancellable delay used while the bonus is auto-playing. The Skip
-     button marks the run and wakes every waiting step at once. */
   function makeRun() {
     return { skip: false, timers: [], resolvers: [] };
   }
@@ -162,8 +143,6 @@
     run.resolvers = [];
     resolvers.forEach(function (resolve) { resolve(); });
   }
-
-  /* ──────────────── grid rendering ──────────────── */
 
   function makeCell(key) {
     var el = document.createElement("div");
@@ -198,7 +177,7 @@
   }
 
   function renderGrid(keys) {
-    /* keys: array of 30 symbol-key strings */
+
     gridEl.innerHTML = "";
     keys.forEach(function (k) {
       gridEl.appendChild(makeCell(k));
@@ -241,7 +220,7 @@
   }
 
   function flashWinCells(cells) {
-    /* brief pulse animation on winning cells */
+
     cells.forEach(function (i) {
       var c = gridEl.querySelectorAll(".slot-cell")[i];
       if (!c) return;
@@ -249,8 +228,6 @@
       setTimeout(function () { c.style.transform = ""; }, 250);
     });
   }
-
-  /* ──────────────── scatter pip indicator ──────────────── */
 
   function updatePips(n) {
     var pips = document.querySelectorAll("[data-pip]");
@@ -261,8 +238,6 @@
       p.style.boxShadow   = active ? "0 0 8px rgba(157,123,240,.6)" : "";
     });
   }
-
-  /* ──────────────── wallet display ──────────────── */
 
   function paintWallet() {
     var txt = compactMoney(state.balance);
@@ -283,11 +258,9 @@
 
   function paintPotential() {
     var stake = Number(stakeInput.value) || state.stake;
-    /* Top paytable tier shown for one qualifying symbol cluster. */
+
     winPotential.textContent = money(stake * 500) + " SS";
   }
-
-  /* ──────────────── spin controls ──────────────── */
 
   function setBusy(busy) {
     spinBtn.disabled = busy || state.autoActive;
@@ -393,11 +366,6 @@
     return notable || Boolean(data.feature) || data.scatters > 0;
   }
 
-  /* ──────────────── reel roll-down ────────────────
-     All six columns tumble together. They settle left to right, each one
-     dropping onto the server's grid for that column, so the result is
-     readable in about seven-tenths of a second after the response lands. */
-
   function clearRollTimer() {
     if (state.rollTimer !== null) {
       window.clearInterval(state.rollTimer);
@@ -475,8 +443,6 @@
     })();
   }
 
-  /* Animate a cascade chain: highlight cells, wait, then show next grid.
-     Free spins pass ``quick`` so ten of them do not take half a minute. */
   function playCascades(steps, finalGrid, run, quick) {
     return (async function () {
       if (!steps || steps.length === 0) {
@@ -505,8 +471,6 @@
       renderGrid(finalGrid);
     })();
   }
-
-  /* ──────────────── bonus presentation ──────────────── */
 
   function playFeature(feat, finalGrid, run) {
     return (async function () {
@@ -541,9 +505,6 @@
     })();
   }
 
-  /* The overlay is the end-of-feature receipt. During auto-roll it stays
-     closed so the next spin is never blocked behind a modal; the bonus bar
-     above the reels already carries the same totals. */
   function showFeature(feat, opts) {
     if (!feat) {
       bonusBar.classList.add("hidden");
@@ -572,8 +533,6 @@
     if (winPopup) winPopup.classList.remove("is-visible");
   }
 
-  /* Find the highest ladder symbol paid anywhere in the spin (including the
-     free spins), so the centred popup carries the best match of the round. */
   function bestPopupMatch(data) {
     var best = null;
     function scan(steps) {
@@ -594,8 +553,6 @@
     return best;
   }
 
-  /* A centred, symbol-themed receipt for the high ladder. The inline banner
-     still reports the result; this layer adds the flourish. */
   function showWinPopup(data, match) {
     if (match === undefined) match = bestPopupMatch(data);
     var notable = Boolean(match) || Boolean(data.feature)
@@ -659,8 +616,7 @@
   }
 
   function showBanners(data) {
-    /* One receipt per win: a ladder symbol earns the centred popup, while
-       everything else keeps the inline banner underneath the reels. */
+
     var match = data.win ? bestPopupMatch(data) : null;
 
     if (data.win) {
@@ -684,7 +640,6 @@
       hideWinPopup();
     }
 
-    /* Bounce-in animation */
     var banner = data.win ? winBanner : lossBanner;
     banner.classList.remove("result-pop");
     void banner.offsetWidth;
@@ -697,7 +652,6 @@
     var empty = list.querySelector("[data-empty]");
     if (empty) empty.remove();
 
-    /* find the first symbol from first step */
     var key   = (data.steps && data.steps.length && data.steps[0].wins && data.steps[0].wins.length)
                 ? data.steps[0].wins[0].key : "dao_emblem";
     var sym   = symMap[key] || {};
@@ -715,8 +669,6 @@
     list.insertBefore(li, list.firstChild);
     while (list.children.length > 8) list.removeChild(list.lastChild);
   }
-
-  /* ──────────────── spin ──────────────── */
 
   async function doSpin(force) {
     if (state.spinning) return;
@@ -768,8 +720,6 @@
       var data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || "The mountain refused.");
 
-      /* Leave the reels tumbling for a moment even on a fast response, then
-         settle each column onto the real grid. */
       var remainingRoll = Math.max(0, 1000 - (Date.now() - spinStartedAt));
       if (remainingRoll > 0) await sleep(remainingRoll);
 
@@ -824,8 +774,6 @@
     }
   }
 
-  /* ──────────────── wiring ──────────────── */
-
   spinBtn.addEventListener("click", function () { doSpin(); });
   autoRollBtn.addEventListener("click", function () {
     if (state.autoActive) {
@@ -848,8 +796,6 @@
     spinBtn.focus();
   });
 
-  /* Beta tester: one button per symbol forces a grid holding N copies of it.
-     The server replays it through the normal cascade and bonus rules. */
   document.querySelectorAll("[data-beta-symbol]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       if (state.spinning) return;
@@ -878,7 +824,6 @@
     paintPotential();
   });
 
-  /* The idle grid is a preview, not a spin result; show the full symbol set. */
   var previewSymbols = [];
   while (previewSymbols.length < 30) {
     cfg.symbols.forEach(function (symbol) { previewSymbols.push(symbol.key); });

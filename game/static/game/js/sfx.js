@@ -1,11 +1,5 @@
-/*
- * Reign of Fortune - procedural sound effects.
- *
- * Everything here is synthesised with the Web Audio API, so there are no
- * extra asset files to load or cache. Music and effects have independent
- * mute and volume preferences, managed by audio.js, so turning the loop down
- * never silences the reels.
- */
+
+
 (function () {
   "use strict";
 
@@ -16,7 +10,6 @@
   var master = null;
   var noiseBuf = null;
 
-  /* Effects are short transients; a little boost keeps them above the loop. */
   var OUTPUT_BOOST = 2.3;
 
   function audio() {
@@ -104,7 +97,6 @@
     return h >>> 0;
   }
 
-  // Minor-pentatonic steps keep every symbol's cue consonant.
   var SCALE = [0, 2, 3, 5, 7, 10, 12, 14, 15, 17];
 
   function invoke(key) {
@@ -121,7 +113,6 @@
     tone(150, 0.28, "sawtooth", 0.04, 0, 300);
   }
 
-  /* One soft click per reel as it locks, rising across the six columns. */
   function lock(column) {
     var index = Math.max(0, Math.min(5, Number(column) || 0));
     tone(520 + index * 55, 0.055, "square", 0.022, 0);
@@ -167,8 +158,6 @@
     tone(783.99, 0.22, "triangle", 0.08, 0.18);
   }
 
-  /* ── dock and settings mute buttons ── */
-
   function paintButtons() {
     document.querySelectorAll("[data-sfx-toggle]").forEach(function (btn) {
       var muted = prefs.sfxMuted;
@@ -211,7 +200,6 @@
     wireButtons();
   }
 
-  // Keep existing call sites working.
   function setMuted(value) {
     if (window.ROF_AUDIO) {
       prefs = window.ROF_AUDIO.write({ sfxMuted: Boolean(value) });

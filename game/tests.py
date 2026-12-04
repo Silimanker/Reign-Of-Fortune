@@ -15,7 +15,6 @@ from .models import GameRound, Transaction
 
 User = get_user_model()
 
-
 class SlotEngineTests(SimpleTestCase):
     def test_pay_tier_boundaries(self):
         self.assertIsNone(engine.count_tier(7))
@@ -69,7 +68,6 @@ class SlotEngineTests(SimpleTestCase):
             0,
         )
 
-
 class WalletMixin:
     password = "celestial-2026"
 
@@ -85,7 +83,6 @@ class WalletMixin:
             wallet.accept_terms(self.player)
             self.player.refresh_from_db()
         return self.user
-
 
 class AccountFlowTests(WalletMixin, TestCase):
     def test_registration_creates_a_player_and_holds_the_terms_gate(self):
@@ -104,7 +101,6 @@ class AccountFlowTests(WalletMixin, TestCase):
         self.assertEqual(player.spirit_stones, wallet.STARTING_STONES)
         self.assertIn("_auth_user_id", self.client.session)
 
-        # Signed in, but the terms gate still blocks the game.
         self.assertRedirects(self.client.get(reverse("game:menu")), reverse("game:splash"))
 
     def test_registration_rejects_a_duplicate_email(self):
@@ -187,7 +183,6 @@ class AccountFlowTests(WalletMixin, TestCase):
             content_type="application/json",
         )
         self.assertEqual(locked.status_code, 403)
-
 
 class PaymentFlowTests(WalletMixin, TestCase):
     def setUp(self):
@@ -275,7 +270,6 @@ class PaymentFlowTests(WalletMixin, TestCase):
         self.assertRedirects(response, reverse("game:ring"))
         self.player.refresh_from_db()
         self.assertEqual(self.player.spirit_stones, wallet.STARTING_STONES)
-
 
 class SpinFlowTests(WalletMixin, TestCase):
     def setUp(self):
@@ -457,7 +451,6 @@ class SpinFlowTests(WalletMixin, TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(response.json()["ok"])
         self.assertEqual(GameRound.objects.count(), 0)
-
 
 class TableAssetTests(WalletMixin, TestCase):
     def setUp(self):
