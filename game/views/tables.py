@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from django.conf import settings
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -73,7 +71,7 @@ def slot_screen(request, slug):
 
     return render(request, "game/slots.html", {
         "mode": mode,
-        "config_json": json.dumps(config),
+        "config": config,
         "recent": list(GameRound.objects.filter(player=player)[:8]),
         "stake_steps": stake_steps(mode, player),
         "symbols": engine.display_symbols(mode),

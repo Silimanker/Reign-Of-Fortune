@@ -49,7 +49,7 @@
       <a href="{% url 'game:modes' %}"
          class="panel frame-tile group relative flex min-h-[240px] flex-col justify-end overflow-hidden p-6 sm:p-8">
         <div class="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(224,170,62,.24),transparent_65%)] transition duration-500 group-hover:scale-110"></div>
-        <img src="{% static 'game/icons/dao_emblem.png' %}" alt="" aria-hidden="true"
+        <img src="{% static 'game/slot_machine_icons/dao_emblem.png' %}" alt="" aria-hidden="true"
              class="tile-emblem hidden select-none pointer-events-none sm:block">
         <p class="relative text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/85">Three trials await</p>
         <h2 class="relative title-display mt-3 text-3xl leading-tight text-mist sm:text-4xl">Enter the Trials</h2>
@@ -116,7 +116,7 @@
         <ul class="mt-4 grid gap-2 sm:grid-cols-2">
           {% for r in recent %}
           <li class="flex items-center gap-3 rounded-lg border border-line/70 bg-ink-2/70 px-3 py-2">
-            {% if r.result_icon %}<img src="{% static 'game/icons/' %}{{ r.result_icon }}" alt="" class="h-7 w-7 object-contain">{% endif %}
+            {% if r.result_icon %}<img src="{% static 'game/slot_machine_icons/' %}{{ r.result_icon }}" alt="" class="h-7 w-7 object-contain">{% endif %}
             <span class="min-w-0 flex-1 truncate text-sm text-mist">{{ r.mode_name }}</span>
             <span class="num text-xs {% if r.is_win %}text-jade{% else %}text-mist-faint{% endif %}">
               {% if r.is_win %}+{{ r.payout|compact_money }}{% else %}-{{ r.stake|intcomma }}{% endif %}
