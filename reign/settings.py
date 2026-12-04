@@ -9,6 +9,7 @@ Copy ``.env.example`` to ``.env`` and fill in the pooler password.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -121,23 +122,38 @@ def _postgres_from_parts() -> dict:
     }
 
 
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _database_config() -> tuple[dict, bool]:
     """Return (DATABASES["default"], whether Supabase/Postgres is active)."""
-    url = os.environ.get("DATABASE_URL", "").strip()
     placeholder = "[YOUR-DATABASE-PASSWORD]"
+    sqlite = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
+    }
 
+    # Never create a test database on the hosted Postgres by accident: it would
+    # hit the real pooler. Opt in with DJANGO_TEST_POSTGRES=1.
+    if _flag("DJANGO_FORCE_SQLITE") or (
+        "test" in sys.argv and not _flag("DJANGO_TEST_POSTGRES")
+    ):
+        return sqlite, False
+
+    # Prefer the split values: passwords may contain URL-reserved characters
+    # such as "#", which would otherwise truncate a DATABASE_URL as a fragment.
+    password = os.environ.get("DB_PASSWORD", "").strip()
+    host = os.environ.get("DB_HOST", "").strip()
+    user = os.environ.get("DB_USER", "").strip()
+    if host and user and password and placeholder not in password:
+        return _postgres_from_parts(), True
+
+    url = os.environ.get("DATABASE_URL", "").strip()
     if url and placeholder not in url:
         return _postgres_from_url(url), True
 
-    password = os.environ.get("DB_PASSWORD", "")
-    host = os.environ.get("DB_HOST", "").strip()
-    if host and password and placeholder not in password:
-        return _postgres_from_parts(), True
-
-    return {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }, False
+    return sqlite, False
 
 
 DATABASES = {"default": _database_config()[0]}

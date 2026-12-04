@@ -51,7 +51,9 @@ DATABASE_URL=postgresql://postgres.ehlprkjwqtoimmlcqqor:PASSWORD@aws-1-ap-southe
 ```
 
 or the split values (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
-The connection uses `sslmode=require`, `CONN_MAX_AGE=60` and
+The split values are read first, which keeps passwords containing `#`, `@`, `:` or
+other URL-reserved characters working; percent-encode them if you use
+`DATABASE_URL` instead. The connection uses `sslmode=require`, `CONN_MAX_AGE=60` and
 `DISABLE_SERVER_SIDE_CURSORS=True`, which is required behind the Supabase
 PgBouncer pooler.
 
@@ -129,6 +131,11 @@ python manage.py test game
 
 The suite covers the slot engine, the auth and ToS gate, top-up/cashout
 ledger writes, forced beta spins and the table assets.
+
+Tests always run on SQLite, even while `.env` points at Supabase, so the
+hosted database never gets a throwaway `test_postgres`. Set
+`DJANGO_TEST_POSTGRES=1` only if you deliberately want to run the suite
+against Postgres.
 
 ## Odds
 
