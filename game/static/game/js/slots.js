@@ -2,8 +2,10 @@
  *
  * The server owns all outcomes. This file:
  *   1. Sends a spin request with the chosen stake.
- *   2. Animates the grid: each cell tumbles, winning cells glow, then collapse.
- *   3. Shows banners and updates the wallet display.
+ *   2. Rolls each reel column down and settles it on the server's grid.
+ *   3. Highlights winning cells, collapses them, and repeats.
+ *   4. Replays every free spin of a Heavenly Tribulation automatically.
+ *   5. Shows banners and updates the wallet display.
  *
  * No randomness happens here. The JS is purely cosmetic.
  */
@@ -38,6 +40,8 @@
   var bonusBar     = document.getElementById("bonusBar");
   var bonusSpinsLeft = document.getElementById("bonusSpinsLeft");
   var bonusMult    = document.getElementById("bonusMult");
+  var bonusWin     = document.getElementById("bonusWin");
+  var skipFeatureBtn = document.getElementById("skipFeatureBtn");
   var featureOverlay = document.getElementById("featureOverlay");
   var featureOverlayText = document.getElementById("featureOverlayText");
   var closeFeatureOverlay = document.getElementById("closeFeatureOverlay");
@@ -71,12 +75,19 @@
     autoRemaining: 0,
     autoTimer: null,
     currentAutoSpin: false,
+    featureRun: null,
   };
 
   /* ──────────────── helpers ──────────────── */
 
   function money(v) {
     return Number(v).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) {
+      window.setTimeout(resolve, ms);
+    });
   }
 
   function toast(msg, isError) {
@@ -96,10 +107,43 @@
     setTimeout(function () { el.remove(); }, 6000);
   }
 
+  /* A cancellable delay used while the bonus is auto-playing. The Skip
+     button marks the run and wakes every waiting step at once. */
+  function makeRun() {
+    return { skip: false, timers: [], resolvers: [] };
+  }
+
+  function runSleep(run, ms) {
+    if (!run) return sleep(ms);
+    if (run.skip) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var timer = window.setTimeout(finish, ms);
+      function finish() {
+        window.clearTimeout(timer);
+        var ti = run.timers.indexOf(timer);
+        if (ti >= 0) run.timers.splice(ti, 1);
+        var ri = run.resolvers.indexOf(finish);
+        if (ri >= 0) run.resolvers.splice(ri, 1);
+        resolve();
+      }
+      run.timers.push(timer);
+      run.resolvers.push(finish);
+    });
+  }
+
+  function cancelRun(run) {
+    if (!run || run.skip) return;
+    run.skip = true;
+    run.timers.forEach(function (timer) { window.clearTimeout(timer); });
+    run.timers = [];
+    var resolvers = run.resolvers.slice();
+    run.resolvers = [];
+    resolvers.forEach(function (resolve) { resolve(); });
+  }
+
   /* ──────────────── grid rendering ──────────────── */
 
   function makeCell(key) {
-    var sym = symMap[key] || {};
     var el = document.createElement("div");
     el.className = "slot-cell slot-idle aspect-square flex items-center justify-center relative overflow-hidden";
     el.setAttribute("role", "gridcell");
@@ -214,7 +258,7 @@
     winPotential.textContent = money(stake * 500) + " SS";
   }
 
-  /* ──────────────── spin ──────────────── */
+  /* ──────────────── spin controls ──────────────── */
 
   function setBusy(busy) {
     spinBtn.disabled = busy || state.autoActive;
@@ -320,57 +364,177 @@
     return notable || Boolean(data.feature) || data.scatters > 0;
   }
 
+  /* ──────────────── reel roll-down ────────────────
+     All six columns tumble together. They settle left to right, each one
+     dropping onto the server's grid for that column, so the result is
+     readable in about seven-tenths of a second after the response lands. */
+
+  function clearRollTimer() {
+    if (state.rollTimer !== null) {
+      window.clearInterval(state.rollTimer);
+      state.rollTimer = null;
+    }
+  }
+
   function startSpinAnimation() {
+    clearRollTimer();
     var cells = gridEl.querySelectorAll(".slot-cell");
-    cells.forEach(function (cell, index) {
-      cell.classList.remove("slot-win");
+    cells.forEach(function (cell) {
+      cell.classList.remove("slot-win", "slot-settle");
       cell.classList.add("slot-spinning");
-      cell.style.animationDelay = (index % 6) * 35 + "ms";
     });
     state.rollTimer = window.setInterval(function () {
       cells.forEach(function (cell) {
+        if (!cell.classList.contains("slot-spinning")) return;
         var symbol = cfg.symbols[Math.floor(Math.random() * cfg.symbols.length)];
         setCellSymbol(cell, symbol.key);
       });
-    }, 90);
+    }, 65);
   }
 
-  function stopSpinAnimation() {
-    window.clearInterval(state.rollTimer);
-    state.rollTimer = null;
-    var cells = gridEl.querySelectorAll(".slot-cell");
-    cells.forEach(function (c) {
-      c.classList.remove("slot-spinning");
-      c.style.animationDelay = "";
-    });
+  function settleSpin(grid, run) {
+    return (async function () {
+      if (run && run.skip) return;
+
+      var cells = gridEl.querySelectorAll(".slot-cell");
+      if (cells.length !== grid.length) {
+        renderGrid(grid);
+        cells = gridEl.querySelectorAll(".slot-cell");
+      }
+
+      var lastDelay = 0;
+      for (var col = 0; col < 6; col++) {
+        (function (column) {
+          var delay = 30 + column * 55 + Math.random() * 35;
+          lastDelay = Math.max(lastDelay, delay);
+          var timer = window.setTimeout(function () {
+            if (run && run.skip) return;
+            for (var row = 0; row < 5; row++) {
+              var index = row * 6 + column;
+              var cell = cells[index];
+              if (!cell) continue;
+              setCellSymbol(cell, grid[index]);
+              cell.classList.remove("slot-spinning");
+              cell.classList.add("slot-settle");
+              (function (settled) {
+                window.setTimeout(function () {
+                  settled.classList.remove("slot-settle");
+                }, 180);
+              })(cell);
+            }
+            if (window.ROF_SFX) window.ROF_SFX.lock(column);
+          }, delay);
+          if (run) run.timers.push(timer);
+        })(col);
+      }
+
+      await runSleep(run, lastDelay + 170);
+      clearRollTimer();
+      cells.forEach(function (cell) {
+        cell.classList.remove("slot-spinning", "slot-settle");
+      });
+    })();
   }
 
-  /* Animate a cascade chain: highlight cells, wait, then show next grid */
-  function playCascades(steps, finalGrid, onDone) {
-    if (!steps || steps.length === 0) {
-      renderGrid(finalGrid);
-      onDone();
-      return;
-    }
-    var i = 0;
-    function step() {
-      if (i >= steps.length) {
+  function rollIn(grid, duration, run) {
+    return (async function () {
+      if (run && run.skip) return;
+      startSpinAnimation();
+      await runSleep(run, duration);
+      if (run && run.skip) return;
+      await settleSpin(grid, run);
+    })();
+  }
+
+  /* Animate a cascade chain: highlight cells, wait, then show next grid.
+     Free spins pass ``quick`` so ten of them do not take half a minute. */
+  function playCascades(steps, finalGrid, run, quick) {
+    return (async function () {
+      if (!steps || steps.length === 0) {
         renderGrid(finalGrid);
-        onDone();
         return;
       }
-      var s   = steps[i++];
+
+      var startWait = quick ? 100 : 170;
+      var stepWait = quick ? 360 : 620;
+
+      for (var i = 0; i < steps.length; i++) {
+        if (run && run.skip) break;
+        var step = steps[i];
+        resetCells();
+        renderGrid(step.grid);
+        await runSleep(run, startWait);
+        if (run && run.skip) break;
+        if (window.ROF_SFX) window.ROF_SFX.match(step.wins);
+        highlightCells(step.cells);
+        dimNonWinning(step.cells);
+        flashWinCells(step.cells);
+        await runSleep(run, stepWait);
+      }
+
       resetCells();
-      renderGrid(s.grid);
-      setTimeout(function () {
-        if (window.ROF_SFX) window.ROF_SFX.match(s.wins);
-        highlightCells(s.cells);
-        dimNonWinning(s.cells);
-        flashWinCells(s.cells);
-        setTimeout(step, 700);
-      }, 220);
+      renderGrid(finalGrid);
+    })();
+  }
+
+  /* ──────────────── bonus presentation ──────────────── */
+
+  function playFeature(feat, finalGrid, run) {
+    return (async function () {
+      if (!feat || !feat.spins || !feat.spins.length) return;
+
+      bonusBar.classList.remove("hidden");
+      bonusSpinsLeft.textContent = String(feat.spins.length);
+      bonusMult.textContent = "×1";
+      bonusWin.textContent = "0.00 SS";
+
+      var playedWin = 0;
+      for (var i = 0; i < feat.spins.length; i++) {
+        if (run.skip) break;
+        var spin = feat.spins[i];
+        bonusSpinsLeft.textContent = String(feat.spins.length - i);
+        bonusMult.textContent = "×" + Number(spin.mult || 1).toFixed(1);
+
+        await rollIn(spin.grid, 170, run);
+        if (run.skip) break;
+        await playCascades(spin.steps, spin.finalGrid || spin.grid, run, true);
+
+        playedWin += Number(spin.payout) || 0;
+        bonusWin.textContent = money(playedWin) + " SS";
+        bonusSpinsLeft.textContent = String(Math.max(0, feat.spins.length - i - 1));
+        if (run.skip) break;
+        await runSleep(run, 140);
+      }
+
+      bonusSpinsLeft.textContent = "0";
+      bonusWin.textContent = money(feat.total) + " SS";
+      if (run.skip) renderGrid(finalGrid);
+    })();
+  }
+
+  /* The overlay is the end-of-feature receipt. During auto-roll it stays
+     closed so the next spin is never blocked behind a modal; the bonus bar
+     above the reels already carries the same totals. */
+  function showFeature(feat, opts) {
+    if (!feat) {
+      bonusBar.classList.add("hidden");
+      return;
     }
-    step();
+    bonusBar.classList.remove("hidden");
+    bonusSpinsLeft.textContent = "0";
+    bonusMult.textContent      = "×" + feat.bestMult.toFixed(1);
+    bonusWin.textContent       = money(feat.total) + " SS";
+    featPlayed.textContent     = feat.played;
+    featBestMult.textContent   = "×" + feat.bestMult.toFixed(1);
+    featTotal.textContent      = "+" + money(feat.total) + " SS";
+
+    if (opts && opts.silent) return;
+
+    featureOverlayText.textContent =
+      feat.played + " spins beneath the storm. The Flying Sword never sleeps.";
+    featureOverlay.classList.add("is-open");
+    if (window.ROF_SFX) window.ROF_SFX.thunder();
+    closeFeatureOverlay.focus();
   }
 
   function hideWinPopup() {
@@ -439,24 +603,6 @@
     banner.classList.add("result-pop");
   }
 
-  function showFeature(feat) {
-    if (!feat) {
-      bonusBar.classList.add("hidden");
-      return;
-    }
-    bonusBar.classList.remove("hidden");
-    bonusSpinsLeft.textContent = "0";
-    bonusMult.textContent      = "×" + feat.bestMult.toFixed(1);
-    featPlayed.textContent     = feat.played;
-    featBestMult.textContent   = "×" + feat.bestMult.toFixed(1);
-    featTotal.textContent      = "+" + money(feat.total) + " SS";
-    featureOverlayText.textContent =
-      feat.played + " spins beneath the storm. The Flying Sword never sleeps.";
-    featureOverlay.classList.add("is-open");
-    if (window.ROF_SFX) window.ROF_SFX.thunder();
-    closeFeatureOverlay.focus();
-  }
-
   function prependRecent(data) {
     var list = document.getElementById("recentSpins");
     if (!list) return;
@@ -482,7 +628,9 @@
     while (list.children.length > 8) list.removeChild(list.lastChild);
   }
 
-  function doSpin(force) {
+  /* ──────────────── spin ──────────────── */
+
+  async function doSpin(force) {
     if (state.spinning) return;
     var stake = Number(stakeInput.value) || 0;
     state.stake = stake;
@@ -509,75 +657,75 @@
     spinLabel.textContent = "Invoking…";
     winBanner.classList.add("hidden");
     lossBanner.classList.add("hidden");
-    bonusBar.classList.add("hidden");
     hideWinPopup();
     updatePips(0);
     eventAlert.classList.add("hidden");
     featureOverlay.classList.remove("is-open");
+    if (state.featureRun) cancelRun(state.featureRun);
+    state.featureRun = null;
+    bonusBar.classList.add("hidden");
 
     var spinStartedAt = Date.now();
     startSpinAnimation();
 
-    fetch(cfg.spinUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type":  "application/json",
-        "X-CSRFToken":   csrfMeta ? csrfMeta.content : ""
-      },
-      body: JSON.stringify(body)
-    })
-    .then(function (res) {
-      return res.json().then(function (d) {
-        if (!res.ok || !d.ok) throw new Error(d.error || "The mountain refused.");
-        return d;
+    try {
+      var res = await fetch(cfg.spinUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type":  "application/json",
+          "X-CSRFToken":   csrfMeta ? csrfMeta.content : ""
+        },
+        body: JSON.stringify(body)
       });
-    })
-    .then(function (data) {
-      var remainingRoll = Math.max(0, 1100 - (Date.now() - spinStartedAt));
-      window.setTimeout(function () {
-        stopSpinAnimation();
-        if (data.steps && data.steps.length) {
-          renderGrid(data.steps[0].grid);
-        } else {
-          renderGrid(data.grid);
+      var data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "The mountain refused.");
+
+      /* Leave the reels tumbling for a moment even on a fast response, then
+         settle each column onto the real grid. */
+      var remainingRoll = Math.max(0, 1000 - (Date.now() - spinStartedAt));
+      if (remainingRoll > 0) await sleep(remainingRoll);
+
+      var firstGrid = (data.steps && data.steps.length) ? data.steps[0].grid : data.grid;
+      await settleSpin(firstGrid);
+      updatePips(Math.min(data.scatters || 0, 4));
+      await playCascades(data.steps, data.grid);
+
+      if (data.feature) {
+        var run = makeRun();
+        state.featureRun = run;
+        await playFeature(data.feature, data.grid, run);
+        state.featureRun = null;
+      }
+
+      state.balance = Number(data.balance);
+      state.favor   = Number(data.fortuneFavor);
+      paintWallet();
+      showBanners(data);
+      showFeature(data.feature, { silent: state.currentAutoSpin });
+      showEventAlerts(data);
+      prependRecent(data);
+
+      if (state.currentAutoSpin) state.autoRemaining -= 1;
+      state.currentAutoSpin = false;
+      state.spinning = false;
+      setBusy(false);
+      spinLabel.textContent = "Invoke the Grid";
+
+      if (data.forced) {
+        stopAutoRoll("Test spin complete. Auto-roll is off while testing.");
+        if (betaStatus) {
+          betaStatus.textContent = "Forced outcome played. "
+            + (data.win ? "Paid +" + money(data.payout) + " SS." : "No win this time.")
+            + (data.feature ? " Heavenly Tribulation opened." : "");
         }
-        updatePips(Math.min(data.scatters || 0, 4));
-
-        playCascades(data.steps, data.grid, function () {
-          state.balance = Number(data.balance);
-          state.favor   = Number(data.fortuneFavor);
-          paintWallet();
-          showBanners(data);
-          showFeature(data.feature);
-          showEventAlerts(data);
-          prependRecent(data);
-
-          if (state.currentAutoSpin) state.autoRemaining -= 1;
-          state.currentAutoSpin = false;
-          state.spinning = false;
-          setBusy(false);
-          spinLabel.textContent = "Invoke the Grid";
-
-          if (data.forced) {
-            stopAutoRoll("Test spin complete. Auto-roll is off while testing.");
-            if (betaStatus) {
-              betaStatus.textContent = "Forced outcome played. "
-                + (data.win ? "Paid +" + money(data.payout) + " SS." : "No win this time.")
-                + (data.feature ? " Heavenly Tribulation opened." : "");
-            }
-          } else if (state.autoActive && state.autoRemaining <= 0) {
-            stopAutoRoll("Auto-roll finished its selected spin limit.");
-          } else if (state.autoActive && data.feature) {
-            stopAutoRoll("Auto-roll paused for the Heavenly Tribulation result.");
-          } else if (state.autoActive) {
-            autoRollStatus.textContent = "Auto-roll active: " + state.autoRemaining + " spins remaining.";
-            state.autoTimer = window.setTimeout(function () { doSpin(); }, 500);
-          }
-        });
-      }, remainingRoll);
-    })
-    .catch(function (err) {
-      stopSpinAnimation();
+      } else if (state.autoActive && state.autoRemaining <= 0) {
+        stopAutoRoll("Auto-roll finished its selected spin limit.");
+      } else if (state.autoActive) {
+        autoRollStatus.textContent = "Auto-roll active: " + state.autoRemaining + " spins remaining.";
+        state.autoTimer = window.setTimeout(function () { doSpin(); }, 450);
+      }
+    } catch (err) {
+      clearRollTimer();
       state.spinning = false;
       setBusy(false);
       spinLabel.textContent = "Invoke the Grid";
@@ -585,7 +733,7 @@
       stopAutoRoll("Auto-roll stopped because the spin request failed.");
       if (betaStatus) betaStatus.textContent = "Test spin failed: " + (err.message || "unknown error");
       toast(err.message || "Something went wrong.", true);
-    });
+    }
   }
 
   /* ──────────────── wiring ──────────────── */
@@ -597,6 +745,19 @@
     } else {
       startAutoRoll();
     }
+  });
+
+  if (skipFeatureBtn) {
+    skipFeatureBtn.addEventListener("click", function () {
+      if (!state.featureRun) return;
+      cancelRun(state.featureRun);
+      autoRollStatus.textContent = "Bonus skipped to the result.";
+    });
+  }
+
+  closeFeatureOverlay.addEventListener("click", function () {
+    featureOverlay.classList.remove("is-open");
+    spinBtn.focus();
   });
 
   /* Beta tester: one button per symbol forces a grid holding N copies of it.
@@ -614,10 +775,6 @@
       }
       doSpin({ symbol: key, count: count });
     });
-  });
-  closeFeatureOverlay.addEventListener("click", function () {
-    featureOverlay.classList.remove("is-open");
-    spinBtn.focus();
   });
 
   document.querySelectorAll("[data-stake]").forEach(function (btn) {

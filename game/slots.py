@@ -507,7 +507,8 @@ def play_feature(stake: float, weights: tuple[float, ...], trigger_count: int,
         mult = chain["mult"]
         total += chain["total"]
         spins.append({
-            "grid": chain["steps"][0]["grid"] if chain["steps"] else grid,
+            "grid": chain["initial_grid"],
+            "finalGrid": chain["final_grid"],
             "steps": chain["steps"],
             "payout": chain["total"],
             "cascades": chain["cascades"],

@@ -499,6 +499,14 @@
 /* ------------------------------------------------------------------ *
  * Slot grid cells
  * ------------------------------------------------------------------ */
+/* Keep the 6x5 board short enough that the stake and Invoke button sit
+   close to it on short laptop screens, where the board would otherwise
+   fill the whole viewport. It still grows to 46rem on tall desktop. */
+#slotGrid {
+  width: min(100%, clamp(18rem, calc((100dvh - 18rem) * 6 / 5), 46rem));
+  margin-inline: auto;
+}
+
 .slot-cell {
   border: 1px solid rgba(151, 121, 75, 0.32);
   border-radius: 6px;
@@ -511,11 +519,21 @@
   transform: scale(1.04);
 }
 .slot-cell.slot-spinning {
-  animation: slot-roll 0.28s ease-in-out infinite;
+  animation: slot-roll 0.22s ease-in-out infinite;
+  will-change: transform;
 }
 @keyframes slot-roll {
-  from { transform: translateY(-18%); filter: blur(2px); opacity: 0.55; }
+  from { transform: translateY(-22%); filter: blur(2px); opacity: 0.55; }
   to { transform: translateY(0); filter: blur(0); opacity: 1; }
+}
+/* A column has landed: drop the last symbol into place with a short bounce. */
+.slot-cell.slot-settle {
+  animation: slot-settle 0.2s var(--ease-silk) both;
+}
+@keyframes slot-settle {
+  0% { transform: translateY(-16%) scale(0.97); opacity: 0.6; filter: blur(1.5px); }
+  65% { transform: translateY(2%) scale(1.02); opacity: 1; filter: blur(0); }
+  100% { transform: none; }
 }
 
 /* Result banner drops in over the grid. */
@@ -690,23 +708,37 @@
   height: 0.95rem;
   width: 0.95rem;
 }
-.music-toggle [data-music-off] {
+.music-toggle [data-music-off],
+.music-toggle [data-sfx-off] {
   display: none;
 }
-.music-dock.is-muted [data-music-on] {
+.music-dock.is-muted [data-music-toggle] [data-music-on] {
   display: none;
 }
-.music-dock.is-muted [data-music-off] {
+.music-dock.is-muted [data-music-toggle] [data-music-off] {
   display: block;
 }
-.music-dock.is-muted .music-toggle {
+.music-dock.is-muted [data-music-toggle],
+.music-toggle.is-muted {
   color: var(--color-mist-faint);
 }
+.music-toggle.is-muted [data-sfx-on] {
+  display: none;
+}
+.music-toggle.is-muted [data-sfx-off] {
+  display: block;
+}
+/* The landing dock sits in the bottom-right corner. The header already
+   carries the account chip on the right, so keeping the dock there made the
+   two overlap on laptop widths. */
 .splash-body .music-dock {
-  top: clamp(34px, 5vw, 58px);
-  right: clamp(30px, 5.5vw, 80px);
-  bottom: auto;
+  top: auto;
+  right: clamp(26px, 4.5vw, 64px);
+  bottom: clamp(26px, 4.5vw, 48px);
   left: auto;
+}
+.splash-body .splash-foot {
+  padding-bottom: clamp(3.2rem, 6vw, 4.6rem);
 }
 @media (max-width: 640px) {
   .music-toggle-label {
@@ -1615,7 +1647,8 @@
 /* Honour the OS setting: no drifting motes, no long animations. */
 @media (prefers-reduced-motion: reduce) {
   .slot-cell { transition: none; }
-  .slot-cell.slot-spinning { animation: none; filter: none; }
+  .slot-cell.slot-spinning,
+  .slot-cell.slot-settle { animation: none; filter: none; }
   .splash-top, .splash-content, .splash-foot, .result-pop { animation: none !important; }
   .tos-card, .auth-card, .pay-sheet { animation: none !important; }
   .pay-spinner { animation: none !important; }

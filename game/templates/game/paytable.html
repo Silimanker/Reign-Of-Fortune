@@ -22,53 +22,18 @@
   <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
     <div class="flex flex-col gap-6">
 
-      {# ── ladder symbols ── #}
+      {# ── symbol payouts ── #}
       <section class="panel overflow-hidden p-5 sm:p-6">
         <div class="flex items-baseline justify-between gap-4">
           <h2 class="title-display text-lg text-mist">Symbol payouts</h2>
-          <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">×stake, scatter-pay</span>
+          <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">×stake</span>
         </div>
-        <p class="mt-1 text-xs text-mist-faint">Pays when 8 or more identical symbols land anywhere on the grid.</p>
-        <div class="mt-4 overflow-x-auto">
-          <table class="w-full min-w-[420px] text-sm">
-            <thead>
-              <tr class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">
-                <th class="pb-2 text-left font-semibold">Symbol</th>
-                <th class="pb-2 text-right font-semibold">8–9</th>
-                <th class="pb-2 text-right font-semibold">10–11</th>
-                <th class="pb-2 text-right font-semibold">12+</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-line/70">
-              {% for row in sym_stats %}
-              <tr>
-                <td class="py-3 pr-3">
-                  <div class="flex items-center gap-2.5">
-                    {% if row.icon %}
-                    <img src="{{ row.icon }}" alt="" class="h-8 w-8 shrink-0 object-contain">
-                    {% else %}
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-sm font-bold"
-                          style="color:{{ row.color }}">{{ row.glyph }}</span>
-                    {% endif %}
-                    <div class="min-w-0">
-                      <p class="truncate font-medium text-mist">{{ row.name }}</p>
-                      <p class="truncate text-[11px] text-mist-faint">{{ row.note }}</p>
-                    </div>
-                  </div>
-                </td>
-                <td class="num py-3 text-right font-semibold {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
-                  {{ row.pays.0 }}&times;
-                </td>
-                <td class="num py-3 text-right font-semibold {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
-                  {{ row.pays.1 }}&times;
-                </td>
-                <td class="num py-3 text-right font-semibold {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
-                  {{ row.pays.2 }}&times;
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <p class="mt-1 text-xs text-mist-faint">
+          Match 8 or more identical symbols anywhere on the 6&times;5 grid. Hover an icon
+          for its name.
+        </p>
+        <div class="mt-4 max-w-2xl">
+          {% include "game/_paytable_grid.html" with rows=sym_stats %}
         </div>
       </section>
 
@@ -92,9 +57,11 @@
         <div class="mt-4 rounded-xl border border-line bg-ink-2/60 p-4">
           <p class="text-sm font-semibold text-mist">{{ scatter_min }}+ scatters anywhere</p>
           <p class="mt-2 text-xs leading-snug text-mist-faint">
-            10 free spins (4 scatters) · 15 (5) · 20 (6) · 25 (7+). The multiplier
-            grows by +1 on every cascade, up to &times;5, and the Flying Sword turns
-            wild for the whole bonus.
+            10 free spins (4 scatters) · 15 (5) · 20 (6) · 25 (7+). They play at the
+            stake that triggered them — no extra stake is taken — and run
+            automatically with a free-spin counter. Every win is paid into your ring.
+            The multiplier grows by +1 on every cascade, up to &times;5, and the Flying
+            Sword turns wild for the whole bonus.
           </p>
         </div>
       </section>

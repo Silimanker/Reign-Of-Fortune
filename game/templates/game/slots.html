@@ -27,22 +27,37 @@
     </div>
   </div>
 
-  <div class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+  <div class="mt-5 grid gap-5 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,340px)] min-[960px]:items-start min-[1180px]:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
 
-    {# ══════════════════ LEFT COLUMN – grid + status ══════════════════ #}
-    <div class="flex flex-col gap-4">
+    {% comment %}
+      LEFT COLUMN – grid + status.
+      On phones the wrapper becomes display: contents so the grid, then the
+      stake/spin panel, then the extra panels stack in that order. The spin
+      button stays one swipe below the reels instead of sitting under the
+      beta tools, favour meter and history.
+    {% endcomment %}
+    <div class="contents min-[960px]:col-start-1 min-[960px]:row-start-1 min-[960px]:flex min-[960px]:flex-col min-[960px]:gap-4">
 
       {# ── 6×5 slot grid ── #}
-      <section class="panel overflow-hidden p-4 sm:p-5">
+      <section class="panel order-1 overflow-hidden p-4 sm:p-5">
         {# bonus-state bar #}
-        <div id="bonusBar" class="hidden mb-4 flex items-center justify-between gap-3 rounded-xl border border-violet/50 bg-violet/10 px-4 py-2.5">
+        <div id="bonusBar" class="hidden mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet/50 bg-violet/10 px-4 py-2.5"
+             role="status" aria-live="polite">
           <div class="flex items-center gap-2">
             <span class="h-2 w-2 animate-pulse rounded-full bg-violet shadow-[0_0_8px_rgba(157,123,240,.9)]"></span>
             <p class="text-sm font-semibold text-violet">Heavenly Tribulation</p>
           </div>
-          <div class="flex items-center gap-4">
-            <span class="text-xs text-mist-faint">Spins left <span id="bonusSpinsLeft" class="num font-semibold text-violet">—</span></span>
-            <span class="text-xs text-mist-faint">Mult <span id="bonusMult" class="num font-semibold text-violet">×1</span></span>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span class="text-xs text-mist-faint">Free spins left
+              <span id="bonusSpinsLeft" class="num font-semibold text-violet">—</span></span>
+            <span class="text-xs text-mist-faint">Mult
+              <span id="bonusMult" class="num font-semibold text-violet">×1</span></span>
+            <span class="text-xs text-mist-faint">Bonus
+              <span id="bonusWin" class="num font-semibold text-gold-lt">0.00 SS</span></span>
+            <button type="button" id="skipFeatureBtn"
+                    class="rounded-full border border-violet/50 px-3 py-1 text-[10px] uppercase tracking-[0.14em] text-violet hover:bg-violet/15">
+              Skip
+            </button>
           </div>
         </div>
 
@@ -86,7 +101,7 @@
 
       {% if beta_tools %}
       {# ── beta outcome tester ── #}
-      <section class="panel border-dashed border-gold/40 p-4 sm:p-5">
+      <section class="panel order-3 border-dashed border-gold/40 p-4 sm:p-5">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">Beta &middot; Outcome tester</p>
@@ -132,7 +147,7 @@
       {% endif %}
 
       {# ── fortune favor meter ── #}
-      <section class="panel grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
+      <section class="panel order-4 grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
         <div>
           <div class="flex items-baseline justify-between gap-2">
             <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist-faint">Heaven's Favor</p>
@@ -157,7 +172,7 @@
       </section>
 
       {# ── recent spins ── #}
-      <section class="panel p-4 sm:p-5">
+      <section class="panel order-5 p-4 sm:p-5">
         <div class="flex items-baseline justify-between gap-3">
           <h2 class="title-display text-sm text-mist">Recent spins</h2>
           <span class="text-[11px] uppercase tracking-[0.18em] text-mist-faint">Newest first</span>
@@ -185,28 +200,15 @@
     </div>{# end left col #}
 
     {# ══════════════════ RIGHT COLUMN – stake + spin ══════════════════ #}
-    <div class="panel flex flex-col p-4 sm:p-5">
+    <div class="panel order-2 flex flex-col p-4 sm:p-5 min-[960px]:col-start-2 min-[960px]:row-start-1">
 
       {# paytable quick-ref #}
-      <div class="mb-5">
+      <div class="order-6 mb-5 mt-5 min-[960px]:mt-6">
         <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-mist-faint">Paytable (×stake)</p>
-        <div class="mt-3 grid grid-cols-2 gap-1.5">
-          {% for sym in symbols %}{% if sym.tier != "special" %}
-          <div class="flex items-center gap-2 rounded-lg border border-line/50 bg-ink-3/60 px-2.5 py-1.5">
-            {% if sym.icon %}
-            <img src="{{ sym.icon }}" alt="" class="h-7 w-7 shrink-0 object-contain">
-            {% else %}
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold"
-                  style="color:{{ sym.color }}">{{ sym.glyph }}</span>
-            {% endif %}
-            <span class="min-w-0 flex-1 truncate text-[11px] text-mist-dim">{{ sym.name }}</span>
-            <span class="num shrink-0 text-[11px] font-semibold text-gold-lt">
-              {{ sym.pays.0 }}/{{ sym.pays.1 }}/{{ sym.pays.2 }}
-            </span>
-          </div>
-          {% endif %}{% endfor %}
+        <div class="mt-2">
+          {% include "game/_paytable_grid.html" with rows=symbols %}
         </div>
-        <p class="mt-2 text-[10px] text-mist-faint">8&ndash;9 / 10&ndash;11 / 12+ matching symbols</p>
+        <p class="mt-2 text-[10px] text-mist-faint">Matching symbols: 8&ndash;9 / 10&ndash;11 / 12+</p>
       </div>
 
       {# stake #}
@@ -260,7 +262,8 @@
                   aria-pressed="false">Start auto</button>
         </div>
         <p id="autoRollStatus" class="mt-2 text-[11px] leading-snug text-mist-faint" aria-live="polite">
-          Auto-roll stops at its limit, when a Heavenly Tribulation opens, or when you stop it.
+          Auto-roll plays through a Heavenly Tribulation and only stops at its
+          limit, when the ring cannot cover the stake, or when you stop it.
         </p>
       </div>
 
@@ -280,7 +283,9 @@
         </div>
         <p class="mt-3 text-[11px] leading-snug text-mist-faint">
           {{ scatter_min }}+ of either = <strong class="text-violet">Heavenly Tribulation</strong>:
-          10&ndash;25 free spins, accumulating multiplier, Flying Sword turns wild.
+          10&ndash;25 free spins at the stake that triggered them (no extra debit),
+          an accumulating multiplier, and the Flying Sword turns wild. The counter
+          above the reels shows how many remain, and every free spin rolls automatically.
         </p>
       </div>
     </div>
@@ -309,7 +314,7 @@
     <span class="tribulation-bolt tribulation-bolt--c"></span>
   </div>
   <div class="tribulation-card">
-    <p class="tribulation-kicker">The ninth heaven opens</p>
+    <p class="tribulation-kicker">The storm subsides</p>
     <img src="{% static 'game/icons/heavenly_tribulation.png' %}" alt=""
          class="tribulation-seal">
     <h2 id="featureOverlayTitle" class="tribulation-title">Heavenly <span>Tribulation</span></h2>
@@ -329,7 +334,7 @@
       </div>
     </dl>
     <button type="button" id="closeFeatureOverlay" class="tribulation-button">
-      Endure the Tribulation
+      Return to the grid
     </button>
   </div>
 </div>
@@ -340,6 +345,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'game/js/sfx.js' %}?v=1"></script>
-<script src="{% static 'game/js/slots.js' %}?v=5"></script>
+<script src="{% static 'game/js/slots.js' %}?v=9"></script>
 {% endblock %}
