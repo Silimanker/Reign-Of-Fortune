@@ -9,7 +9,7 @@
 
   <div class="mt-8 grid gap-6 lg:grid-cols-3">
     {% for info in modes_info %}{% with m=info.mode %}
-    <article class="panel mode-card flex flex-col overflow-hidden
+    <article class="panel frame-tile mode-card flex flex-col overflow-hidden
                     {% if forloop.last %}border-gold/40{% endif %}">
       <div class="mode-card-art">
         <img src="{{ m.art }}" alt="" loading="lazy" width="736" height="412">

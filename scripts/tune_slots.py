@@ -33,11 +33,11 @@ BISECT_SEED = 20261102        # fixed across iterations: variance reduction
 ITERS = 16
 
 
-def measure(mode: slots.Mode, royal_mass: float, spins: int, seed: int) -> dict:
-    return slots.simulate(replace(mode, royal_mass=royal_mass), spins=spins, seed=seed)
+def measure(mode: engine.Mode, royal_mass: float, spins: int, seed: int) -> dict:
+    return engine.simulate(replace(mode, royal_mass=royal_mass), spins=spins, seed=seed)
 
 
-def tune(mode: slots.Mode, verbose: bool = True) -> float:
+def tune(mode: engine.Mode, verbose: bool = True) -> float:
     lo, hi = 0.60, 0.65
     best = (lo + hi) / 2
 
@@ -56,9 +56,9 @@ def tune(mode: slots.Mode, verbose: bool = True) -> float:
     return round(best, 6)
 
 
-def report(mode: slots.Mode, spins: int = FINAL_SPINS, seed: int = BISECT_SEED) -> dict:
-    stats = slots.simulate(mode, spins=spins, seed=seed)
-    base = slots.base_rtp(mode)
+def report(mode: engine.Mode, spins: int = FINAL_SPINS, seed: int = BISECT_SEED) -> dict:
+    stats = engine.simulate(mode, spins=spins, seed=seed)
+    base = engine.base_rtp(mode)
     print(f"\n{mode.name}  (royal_mass {mode.royal_mass:.4f}, target {mode.rtp:.0%})")
     print(f"  measured return ......... {stats['rtp']:.4%}")
     print(f"  base-grid return ........ {base:.4%}  (cascades + feature make up the rest)")
@@ -83,15 +83,15 @@ def main() -> None:
     if not args.check:
         print("Tuning royal_mass ...")
         tuned: dict[str, float] = {}
-        for mode in slots.MODES:
+        for mode in engine.MODES:
             tuned[mode.slug] = tune(mode)
         print("\nTuned values (verify with the report before baking):")
-        for mode in slots.MODES:
+        for mode in engine.MODES:
             tuned_mode = replace(mode, royal_mass=tuned[mode.slug])
             print(f"  {mode.slug}: royal_mass={tuned_mode.royal_mass:.6f}")
             report(tuned_mode, spins=args.spins)
     else:
-        for mode in slots.MODES:
+        for mode in engine.MODES:
             report(mode, spins=args.spins)
 
 
