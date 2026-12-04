@@ -130,8 +130,6 @@ game/
   templates/game/      Django templates
   static/game/         Assets: src/ (Tailwind source) + css/, js/, img/, audio/, fonts/, buttons/
     slot_machine_icons/  Reel symbols, favicon and the dao emblem served to the browser
-source_art/
-  slot_machine_icons/  Original artwork as delivered; byte-identical to the served copies
 scripts/
   tune_slots.py        Bisects each table's reel mix until measured RTP hits target
   probe_slots.py       Quick RTP / hit-rate sweep while tuning

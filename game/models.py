@@ -35,14 +35,6 @@ class Player(models.Model):
     def favor_percent(self) -> int:
         return min(100, self.fortune_favor)
 
-    @property
-    def php(self) -> Decimal:
-        return self.spirit_stones
-
-    @property
-    def accepts_bets(self) -> bool:
-        return self.terms_accepted_at is not None
-
 class Transaction(models.Model):
 
     class Kind(models.TextChoices):
