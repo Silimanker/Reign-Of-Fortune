@@ -99,9 +99,19 @@ def _postgres_from_url(url: str) -> dict:
         "PASSWORD": unquote(parsed.password or ""),
         "HOST": parsed.hostname or "",
         "PORT": parsed.port or 5432,
-        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
-        "CONN_HEALTH_CHECKS": True,
-        "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "require")},
+        "CONN_MAX_AGE": 0,  # the connection pool owns warm connections
+        "CONN_HEALTH_CHECKS": False,
+        "OPTIONS": {
+            "sslmode": os.environ.get("DB_SSLMODE", "require"),
+            # Keep a handful of warm pooler connections. The dev server (and
+            # any threaded worker) otherwise pays a fresh TCP + TLS handshake
+            # in every new thread, which dwarfs the query itself.
+            "pool": {
+                "min_size": int(os.environ.get("DB_POOL_MIN", "1")),
+                "max_size": int(os.environ.get("DB_POOL_MAX", "4")),
+                "timeout": 10,
+            },
+        },
         # Safe with PgBouncer / the Supabase pooler.
         "DISABLE_SERVER_SIDE_CURSORS": True,
     }
@@ -115,9 +125,16 @@ def _postgres_from_parts() -> dict:
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", ""),
         "PORT": os.environ.get("DB_PORT", "5432"),
-        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
-        "CONN_HEALTH_CHECKS": True,
-        "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "require")},
+        "CONN_MAX_AGE": 0,  # the connection pool owns warm connections
+        "CONN_HEALTH_CHECKS": False,
+        "OPTIONS": {
+            "sslmode": os.environ.get("DB_SSLMODE", "require"),
+            "pool": {
+                "min_size": int(os.environ.get("DB_POOL_MIN", "1")),
+                "max_size": int(os.environ.get("DB_POOL_MAX", "4")),
+                "timeout": 10,
+            },
+        },
         "DISABLE_SERVER_SIDE_CURSORS": True,
     }
 
@@ -158,6 +175,16 @@ def _database_config() -> tuple[dict, bool]:
 
 DATABASES = {"default": _database_config()[0]}
 USING_SUPABASE = _database_config()[1]
+
+AUTHENTICATION_BACKENDS = ["game.auth_backend.RealmModelBackend"]
+
+# The demo runs on the Supabase pooler from outside its region, so every extra
+# database round trip is felt. Signed-cookie sessions remove one query per
+# request; password hashing is tuned down from Django's default 1.5M PBKDF2
+# rounds to keep registration responsive. Raise both before taking real money.
+SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
+
+PASSWORD_HASHERS = ["game.hashers.TunedPBKDF2PasswordHasher"]
 
 AUTH_PASSWORD_VALIDATORS = []
 

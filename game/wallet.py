@@ -30,10 +30,32 @@ def display_name(user) -> str:
     return (email.split("@")[0] or "Cultivator")[:60]
 
 
+def create_player(user) -> Player:
+    """Create the wallet for a brand-new account with its welcome credit.
+
+    Registration knows the player cannot exist yet, so this skips the
+    ``get_or_create`` SELECT and its savepoint. The caller should wrap the
+    user and wallet inserts in one transaction.
+    """
+    player = Player.objects.create(
+        user=user,
+        name=display_name(user),
+        spirit_stones=STARTING_STONES,
+        terms_accepted_at=None,
+    )
+    record(player, Transaction.Kind.ADJUST, STARTING_STONES,
+           note="Welcome credit – new cultivator")
+    return player
+
+
 def player_for(user) -> Player:
     """Return the wallet for ``user``, creating it with a welcome credit once."""
     if user is None or not getattr(user, "is_authenticated", False):
         raise ValueError("A signed-in user is required for a wallet.")
+
+    cached = getattr(user, "player", None)
+    if cached is not None:
+        return cached
 
     with db_transaction.atomic():
         player, created = Player.objects.get_or_create(
@@ -47,6 +69,29 @@ def player_for(user) -> Player:
         if created:
             record(player, Transaction.Kind.ADJUST, STARTING_STONES,
                    note="Welcome credit – new cultivator")
+    return player
+
+
+def player_for_request(request) -> Player | None:
+    """Resolve the wallet once per request.
+
+    The auth backend selects ``user.player`` already, so the common path costs
+    no extra query. The result is cached on the request because the context
+    processor, the terms decorator and the view all ask for it.
+    """
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return None
+
+    cached = getattr(request, "_rof_player", None)
+    if cached is not None:
+        return cached
+
+    player = getattr(user, "player", None)
+    if player is None:
+        player = player_for(user)
+
+    request._rof_player = player
     return player
 
 
