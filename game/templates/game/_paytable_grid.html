@@ -1,30 +1,37 @@
 {% comment %}
   Compact payout grid: one symbol icon plus the 8–9 / 10–11 / 12+ multipliers.
-  ``rows`` items need icon/glyph/color/name/tier/pays.
+  ``rows`` items need icon/glyph/color/name/tier/pays. Pass ``show_names`` to
+  add a symbol-name column on the full paytable page.
 {% endcomment %}
-<div class="grid items-center gap-x-2 gap-y-1.5"
-     style="grid-template-columns: 2.4rem repeat(3, minmax(0, 1fr));">
+<div class="grid w-full items-center gap-x-3 gap-y-1.5"
+     style="grid-template-columns: {% if show_names %}2.9rem minmax(0,1.5fr) repeat(3, minmax(0,1fr)){% else %}2.9rem repeat(3, minmax(0, 1fr)){% endif %};">
   <span aria-hidden="true"></span>
-  <span class="pb-0.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-mist-faint">8–9</span>
-  <span class="pb-0.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-mist-faint">10–11</span>
-  <span class="pb-0.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-mist-faint">12+</span>
+  {% if show_names %}
+  <span class="pb-1 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-faint">Symbol</span>
+  {% endif %}
+  <span class="pb-1 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-mist-faint">8–9</span>
+  <span class="pb-1 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-mist-faint">10–11</span>
+  <span class="pb-1 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-mist-faint">12+</span>
 
   {% for row in rows %}
   {% if row.tier != "special" %}
-  <span class="flex h-8 w-8 items-center justify-center sm:h-9 sm:w-9" title="{{ row.name }}">
+  <span class="flex h-9 w-9 items-center justify-center sm:h-10 sm:w-10" title="{{ row.name }}">
     {% if row.icon %}
     <img src="{{ row.icon }}" alt="{{ row.name }}" class="max-h-full max-w-full object-contain">
     {% else %}
-    <span class="text-sm font-bold" style="color:{{ row.color }}">{{ row.glyph }}</span>
+    <span class="text-base font-bold" style="color:{{ row.color }}">{{ row.glyph }}</span>
     {% endif %}
   </span>
-  <span class="num text-center text-xs font-semibold sm:text-sm {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
+  {% if show_names %}
+  <span class="truncate text-sm font-medium text-mist">{{ row.name }}</span>
+  {% endif %}
+  <span class="num text-center text-sm font-semibold sm:text-base {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
     {{ row.pays.0|floatformat:"-2" }}&times;
   </span>
-  <span class="num text-center text-xs font-semibold sm:text-sm {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
+  <span class="num text-center text-sm font-semibold sm:text-base {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
     {{ row.pays.1|floatformat:"-2" }}&times;
   </span>
-  <span class="num text-center text-xs font-semibold sm:text-sm {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
+  <span class="num text-center text-sm font-semibold sm:text-base {% if row.tier == 'high' %}text-gold-lt{% elif row.tier == 'low' %}text-jade{% else %}text-mist-dim{% endif %}">
     {{ row.pays.2|floatformat:"-2" }}&times;
   </span>
   {% endif %}
