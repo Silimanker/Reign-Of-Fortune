@@ -1,11 +1,11 @@
 {% extends "game/base.html" %}
-{% load static humanize l10n %}
-{% block title %}Spatial Ring - Reign of Fortune{% endblock %}
+{% load static humanize l10n rof %}
+{% block title %}Wallet - Reign of Fortune{% endblock %}
 
 {% block content %}
 <div class="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-12">
   <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Wallet</p>
-  <h1 class="title-display mt-3 text-3xl text-mist sm:text-4xl">Spatial Ring</h1>
+  <h1 class="title-display mt-3 text-3xl text-mist sm:text-4xl">Wallet</h1>
 
   <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
 
@@ -15,12 +15,15 @@
 
       <div class="relative">
         <p class="label">Balance held</p>
-        <p class="num mt-2 text-5xl font-semibold leading-none text-gold-lt sm:text-6xl">
-          {{ spirit_stones|intcomma }}<span class="ml-3 text-lg text-mist-faint">SS</span>
+        <p class="num mt-2 break-words text-[clamp(1.9rem,5.5vw,3.6rem)] font-semibold leading-[1.05] text-gold-lt"
+           title="{{ spirit_stones|intcomma }} SS">
+          {{ spirit_stones|compact_money }}<span class="ml-3 text-lg text-mist-faint">SS</span>
         </p>
         <p class="mt-3 text-sm text-mist-dim">
-          Philippine Peso value at parity:
-          <span class="num font-semibold text-jade">&#8369;{{ spirit_stones|intcomma }}</span>
+          Exact balance:
+          <span class="num font-semibold text-mist">{{ spirit_stones|intcomma }} SS</span>
+          &middot;
+          <span class="num font-semibold text-jade">&#8369;{{ spirit_stones|intcomma }}</span> at parity
         </p>
 
         <div class="rule mt-7 grid gap-5 pt-6 sm:grid-cols-3">
@@ -60,8 +63,8 @@
       {% if pending %}
       <div class="mt-4 rounded-lg border border-gold/30 bg-gold/5 px-4 py-3">
         <p class="text-[10px] uppercase tracking-[0.18em] text-mist-faint">Latest request</p>
-        <p class="num mt-1 text-sm font-semibold text-gold-dk">
-          &#8369;{{ pending.amount|intcomma }} &middot; {{ pending.note }}
+        <p class="num mt-1 text-sm font-semibold text-gold-dk" title="&#8369;{{ pending.amount|intcomma }}">
+          &#8369;{{ pending.amount|compact_money }} &middot; {{ pending.note }}
         </p>
         <p class="mt-1 text-xs text-mist-dim">Reference {{ pending.pk|stringformat:"06d" }} · processing</p>
       </div>
@@ -80,8 +83,8 @@
                    step="1" inputmode="numeric" placeholder="{{ cashout_min|intcomma }}" required>
             <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs uppercase tracking-[0.16em] text-mist-faint">SS</span>
           </div>
-          <p class="mt-1.5 text-xs text-mist-faint">
-            Ring holds {{ spirit_stones|intcomma }} SS.
+          <p class="mt-1.5 text-xs text-mist-faint" title="{{ spirit_stones|intcomma }} SS">
+            Wallet holds {{ spirit_stones|compact_money }} SS.
           </p>
         </div>
 
@@ -138,12 +141,14 @@
         <span class="min-w-[140px] flex-1 truncate text-sm text-mist-dim">{{ t.note }}</span>
 
         <span class="num ml-auto text-sm font-semibold
-          {% if t.kind == 'win' or t.kind == 'topup' or t.kind == 'bonus' %}text-jade{% else %}text-mist{% endif %}">
-          {% if t.kind == 'win' or t.kind == 'topup' or t.kind == 'bonus' or t.kind == 'adjust' %}+{% else %}&minus;{% endif %}{{ t.amount|intcomma }}
+          {% if t.kind == 'win' or t.kind == 'topup' or t.kind == 'bonus' %}text-jade{% else %}text-mist{% endif %}"
+          title="{{ t.amount|intcomma }} SS">
+          {% if t.kind == 'win' or t.kind == 'topup' or t.kind == 'bonus' or t.kind == 'adjust' %}+{% else %}&minus;{% endif %}{{ t.amount|compact_money }}
         </span>
 
-        <span class="num w-full text-right text-xs text-mist-faint sm:w-[132px] sm:text-left">
-          &rarr; {{ t.balance_after|intcomma }}
+        <span class="num w-full text-right text-xs text-mist-faint sm:w-[132px] sm:text-left"
+              title="{{ t.balance_after|intcomma }} SS">
+          &rarr; {{ t.balance_after|compact_money }}
         </span>
       </li>
       {% endfor %}
@@ -151,7 +156,7 @@
     {% else %}
     <div class="mt-5 rounded-xl border border-dashed border-line px-5 py-10 text-center">
       <p class="text-sm text-mist-dim">No movement yet.</p>
-      <a href="{% url 'game:topup' %}" class="btn btn-ghost mt-4 px-5 py-2 text-sm">Fund the ring</a>
+      <a href="{% url 'game:topup' %}" class="btn btn-ghost mt-4 px-5 py-2 text-sm">Fund the wallet</a>
     </div>
     {% endif %}
   </section>
@@ -221,7 +226,7 @@
 
       setTimeout(function () {
         title.textContent = "Queuing payout…";
-        detail.textContent = "Request accepted. Your ring has been debited and the payout is now pending review.";
+        detail.textContent = "Request accepted. Your wallet has been debited and the payout is now pending review.";
         bar.style.width = "94%";
       }, 1650);
 

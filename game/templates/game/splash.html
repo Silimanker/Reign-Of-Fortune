@@ -1,5 +1,5 @@
 {% extends "game/base.html" %}
-{% load static humanize %}
+{% load static humanize rof %}
 {% block title %}Reign of Fortune · Xianxia Scatter-Pay{% endblock %}
 {% block body_class %}splash-body{% endblock %}
 {% block chrome %}{% endblock %}
@@ -21,7 +21,7 @@
     {% if signed_in %}
     <div class="splash-account">
       <span class="splash-account-name">{{ player.name }}</span>
-      <span class="splash-account-balance num">{{ spirit_stones|intcomma }} SS</span>
+      <span class="splash-account-balance num" title="{{ spirit_stones|intcomma }} SS">{{ spirit_stones|compact_money }} SS</span>
       <form method="post" action="{% url 'game:sign_out' %}">
         {% csrf_token %}
         <button type="submit" class="splash-account-out">Sign out</button>
@@ -87,7 +87,7 @@
         <p class="text-[10px] font-semibold uppercase tracking-[0.32em] text-gold">Cultivator Access</p>
         <h2 id="authTitle" class="title-display mt-1.5 text-xl leading-tight text-mist sm:text-2xl">Enter the Realm</h2>
         <p class="mt-1.5 text-xs leading-relaxed text-mist-dim">
-          Keep a ring, a ledger and a seat at all three tables.
+          Keep a wallet, a ledger and a seat at all three tables.
         </p>
       </div>
       <button type="button" id="authClose" class="auth-close" aria-label="Close">&times;</button>

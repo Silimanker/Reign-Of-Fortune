@@ -1,5 +1,5 @@
 {% extends "game/base.html" %}
-{% load static humanize l10n %}
+{% load static humanize l10n rof %}
 {% block title %}Top Up - Reign of Fortune{% endblock %}
 
 {% block content %}
@@ -8,7 +8,7 @@
   <h1 class="title-display mt-3 text-3xl text-mist sm:text-4xl">Top Up Spirit Stones</h1>
   <p class="mt-3 max-w-[62ch] text-sm leading-relaxed text-mist-dim">
     Pesos enter, Spirit Stones arrive. One Spirit Stone is worth one peso, so
-    what you see in the ring is what you can cash out.
+    what you see in the wallet is what you can cash out.
   </p>
 
   <form id="topupForm" action="{% url 'game:topup_submit' %}" method="post"
@@ -84,10 +84,11 @@
 
       <div class="rule mt-5 pt-5">
         <div class="flex items-baseline justify-between gap-4">
-          <span class="text-sm text-mist-dim">Ring after deposit</span>
-          <span class="num text-xl font-semibold text-gold-lt" data-sum-total>{{ spirit_stones|intcomma }} SS</span>
+          <span class="text-sm text-mist-dim">Wallet after deposit</span>
+          <span class="num text-xl font-semibold text-gold-lt" data-sum-total
+                title="{{ spirit_stones|intcomma }} SS">{{ spirit_stones|compact_money }} SS</span>
         </div>
-        <p class="mt-1 text-xs text-mist-faint">Current ring: {{ spirit_stones|intcomma }} SS</p>
+        <p class="mt-1 text-xs text-mist-faint" data-sum-exact>Current wallet: {{ spirit_stones|intcomma }} SS</p>
       </div>
 
       <button type="submit" id="topupSubmit" class="btn btn-gold mt-6 w-full py-3 text-sm tracking-[0.14em] uppercase">
@@ -133,6 +134,14 @@
     var bar = overlay.querySelector("[data-pay-bar]");
     var processing = false;
 
+    function compactMoney(v) {
+      var n = Number(v) || 0;
+      var abs = Math.abs(n);
+      if (abs >= 1000000000) return (n / 1000000000).toFixed(2) + "B";
+      if (abs >= 1000000) return (n / 1000000).toFixed(2) + "M";
+      return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    }
+
     function amount() {
       var custom = form.querySelector("#custom");
       if (custom && custom.value) return Number(custom.value) || 0;
@@ -147,8 +156,15 @@
       var value = amount();
       form.querySelector("[data-sum-amount]").textContent = value.toLocaleString() + " SS";
       form.querySelector("[data-sum-method]").textContent = method();
-      form.querySelector("[data-sum-total]").textContent =
-        (current + value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " SS";
+      var total = current + value;
+      var totalEl = form.querySelector("[data-sum-total]");
+      totalEl.textContent = compactMoney(total) + " SS";
+      totalEl.title = total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " SS";
+      var exactEl = form.querySelector("[data-sum-exact]");
+      if (exactEl) {
+        exactEl.textContent = "Current wallet: " +
+          current.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " SS";
+      }
     }
     form.addEventListener("input", paint);
     form.addEventListener("change", paint);
@@ -185,7 +201,7 @@
       }, 850);
 
       setTimeout(function () {
-        title.textContent = "Crediting your ring…";
+        title.textContent = "Crediting your wallet…";
         detail.textContent = "Payment confirmed. Adding Spirit Stones to your balance.";
         bar.style.width = "92%";
       }, 1750);

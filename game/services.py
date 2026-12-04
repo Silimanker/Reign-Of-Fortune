@@ -47,7 +47,7 @@ def _validate(mode: slots.Mode, stake, player: Player) -> Decimal:
             f"{mode.name} takes {mode.min_stake:,} to {mode.max_stake:,} Spirit Stones."
         )
     if stake > player.spirit_stones:
-        raise SpinError("Your Spatial Ring cannot cover that stake.")
+        raise SpinError("Your wallet cannot cover that stake.")
     return stake
 
 

@@ -162,7 +162,7 @@ def register(request):
 @require_POST
 def sign_out(request):
     logout(request)
-    messages.success(request, "You have left the realm. Your ring is safe until you return.")
+    messages.success(request, "You have left the realm. Your wallet is safe until you return.")
     return redirect("game:splash")
 
 
@@ -200,7 +200,7 @@ def account_settings(request):
             if delete_form.is_valid():
                 request.user.delete()
                 logout(request)
-                messages.success(request, "Your account, ring and ledger have been erased.")
+                messages.success(request, "Your account, wallet and ledger have been erased.")
                 return redirect("game:splash")
             messages.error(request, "Account not deleted. Check your password and the confirmation word.")
 
@@ -281,7 +281,7 @@ def topup_submit(request):
 
     messages.success(
         request,
-        f"Payment confirmed. {txn.amount:,.2f} Spirit Stones credited to your ring. "
+        f"Payment confirmed. {txn.amount:,.2f} Spirit Stones credited to your wallet. "
         f"Balance: {player.spirit_stones:,.2f} SS.",
     )
     return redirect("game:ring")

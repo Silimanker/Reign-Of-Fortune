@@ -1,5 +1,5 @@
 {% extends "game/base.html" %}
-{% load static humanize %}
+{% load static humanize rof %}
 {% block title %}Settings – Reign of Fortune{% endblock %}
 
 {% block content %}
@@ -7,7 +7,7 @@
   <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Preferences</p>
   <h1 class="title-display mt-2 text-3xl leading-tight text-mist sm:text-4xl">Settings</h1>
   <p class="mt-2 max-w-[65ch] text-sm leading-relaxed text-mist-dim">
-    Manage your cultivator, the sound of the hall, and the account behind the ring.
+    Manage your cultivator, the sound of the hall, and the account behind the wallet.
   </p>
 
   <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,330px)]">
@@ -155,8 +155,8 @@
         <h2 class="title-display text-lg text-mist">Account</h2>
         <dl class="mt-4 space-y-3 text-sm">
           <div class="flex items-center justify-between gap-3">
-            <dt class="text-mist-faint">Ring</dt>
-            <dd class="num font-semibold text-gold-lt">{{ player.spirit_stones|intcomma }} SS</dd>
+            <dt class="text-mist-faint">Wallet</dt>
+            <dd class="num font-semibold text-gold-lt" title="{{ player.spirit_stones|intcomma }} SS">{{ player.spirit_stones|compact_money }} SS</dd>
           </div>
           <div class="flex items-center justify-between gap-3">
             <dt class="text-mist-faint">Member since</dt>
@@ -171,12 +171,12 @@
           {% if pending %}
           <div class="flex items-center justify-between gap-3">
             <dt class="text-mist-faint">Pending payout</dt>
-            <dd class="num text-mist-dim">₱{{ pending.amount|intcomma }}</dd>
+            <dd class="num text-mist-dim" title="&#8369;{{ pending.amount|intcomma }}">&#8369;{{ pending.amount|compact_money }}</dd>
           </div>
           {% endif %}
         </dl>
         <div class="mt-5 grid gap-2">
-          <a href="{% url 'game:ring' %}" class="btn btn-ghost py-2.5 text-sm text-center">Open the Spatial Ring</a>
+          <a href="{% url 'game:ring' %}" class="btn btn-ghost py-2.5 text-sm text-center">Open the wallet</a>
           <a href="{% url 'game:paytable' %}" class="btn btn-ghost py-2.5 text-sm text-center">Read the paytable</a>
         </div>
         <form method="post" action="{% url 'game:sign_out' %}" class="mt-2">

@@ -1,4 +1,4 @@
-{% load static humanize %}<!doctype html>
+{% load static humanize rof %}<!doctype html>
 <html lang="en-ph">
 <head>
   <meta charset="utf-8">
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'game/css/app.css' %}?v=12">
+  <link rel="stylesheet" href="{% static 'game/css/app.css' %}?v=14">
   {% block head %}{% endblock %}
 </head>
 <body class="min-h-[100dvh] antialiased {% block body_class %}{% endblock %}">
@@ -29,9 +29,8 @@
            aria-label="Primary">
         {% url 'game:menu' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Sanctum</a>
         {% url 'game:modes' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Trials</a>
-        {% url 'game:ring' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Spatial Ring</a>
+        {% url 'game:ring' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Wallet</a>
         {% url 'game:topup' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Top Up</a>
-        {% url 'game:paytable' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Paytable</a>
         {% url 'game:settings' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Settings</a>
       </nav>
 
@@ -42,7 +41,8 @@
         </div>
         <a href="{% url 'game:ring' %}" class="group flex items-center gap-2 rounded-sm border border-line/80 bg-ink-3/70 px-3 py-1.5 transition hover:border-gold/60">
           <span class="h-2 w-2 rounded-full bg-jade shadow-[0_0_10px_rgba(46,111,86,.55)]"></span>
-          <span class="num text-sm font-semibold text-mist group-hover:text-gold-dk" id="balanceValue">{{ spirit_stones|intcomma }}</span>
+          <span class="num text-sm font-semibold text-mist group-hover:text-gold-dk" id="balanceValue"
+                title="{{ spirit_stones|intcomma }} SS">{{ spirit_stones|compact_money }}</span>
           <span class="text-[10px] uppercase tracking-[0.18em] text-mist-faint">SS</span>
         </a>
         <form method="post" action="{% url 'game:sign_out' %}">
