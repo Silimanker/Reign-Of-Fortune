@@ -34,6 +34,7 @@
   var winPopupLabel = document.getElementById("winPopupLabel");
   var winPopupAmount = document.getElementById("winPopupAmount");
   var winPopupMeta = document.getElementById("winPopupMeta");
+  var winPopupIcon = document.getElementById("winPopupIcon");
   var winPopupTimer = null;
   var favorBar     = document.getElementById("favorBar");
   var favorPct     = document.getElementById("favorPct");
@@ -64,6 +65,15 @@
   var symMap = {};
   cfg.symbols.forEach(function (s) { symMap[s.key] = s; });
 
+  /* The five ladder symbols that earn their own centred popup. */
+  var POPUP_TIERS = {
+    demon_core: 1,
+    talisman: 2,
+    immortal_pill: 3,
+    flying_sword: 4,
+    phoenix_feather: 5
+  };
+
   /* ── state ── */
   var state = {
     spinning: false,
@@ -82,6 +92,18 @@
 
   function money(v) {
     return Number(v).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  /* Header and wallet chips stay one line even at nine figures. The exact
+     figure lives in a title tooltip and on the wallet page. */
+  function compactMoney(v) {
+    var n = Number(v) || 0;
+    var abs = Math.abs(n);
+    if (abs >= 1000000000) return (n / 1000000000).toFixed(2) + "B";
+    if (abs >= 1000000) return (n / 1000000).toFixed(2) + "M";
+    return Number.isInteger(n)
+      ? n.toLocaleString("en-PH", { maximumFractionDigits: 0 })
+      : money(n);
   }
 
   function sleep(ms) {
@@ -156,13 +178,13 @@
     el.dataset.key = key;
     el.setAttribute("aria-label", sym.name || key);
     var inner = document.createElement("div");
-    inner.className = "flex flex-col items-center justify-center w-full h-full p-1";
+    inner.className = "flex flex-col items-center justify-center w-full h-full p-0.5";
 
     if (sym.icon) {
       var img = document.createElement("img");
       img.src   = sym.icon;
       img.alt   = sym.name || key;
-      img.className = "w-full max-w-[80%] object-contain drop-shadow-sm";
+      img.className = "w-full max-w-[94%] object-contain drop-shadow-sm";
       inner.appendChild(img);
     } else if (sym.glyph) {
       var span = document.createElement("span");
@@ -243,9 +265,16 @@
   /* ──────────────── wallet display ──────────────── */
 
   function paintWallet() {
-    var txt = money(state.balance);
-    if (ringValue)    ringValue.textContent    = txt;
-    if (balanceValue) balanceValue.textContent = txt;
+    var txt = compactMoney(state.balance);
+    var exact = money(state.balance) + " SS";
+    if (ringValue) {
+      ringValue.textContent = txt;
+      ringValue.title = exact;
+    }
+    if (balanceValue) {
+      balanceValue.textContent = txt;
+      balanceValue.title = exact;
+    }
 
     var fv = Math.min(100, state.favor);
     if (favorBar) favorBar.style.width = fv + "%";
@@ -543,11 +572,33 @@
     if (winPopup) winPopup.classList.remove("is-visible");
   }
 
-  /* A quiet floating receipt, reserved for wins worth interrupting for:
-     a bonus, a long cascade chain, or a payout of five stakes or more.
-     Ordinary wins already get the inline banner. */
-  function showWinPopup(data) {
-    var notable = Boolean(data.feature)
+  /* Find the highest ladder symbol paid anywhere in the spin (including the
+     free spins), so the centred popup carries the best match of the round. */
+  function bestPopupMatch(data) {
+    var best = null;
+    function scan(steps) {
+      (steps || []).forEach(function (step) {
+        (step.wins || []).forEach(function (win) {
+          var rank = POPUP_TIERS[win.key];
+          if (!rank) return;
+          if (!best || rank > best.rank) {
+            best = { key: win.key, rank: rank, win: win };
+          }
+        });
+      });
+    }
+    scan(data.steps);
+    if (data.feature && data.feature.spins) {
+      data.feature.spins.forEach(function (spin) { scan(spin.steps); });
+    }
+    return best;
+  }
+
+  /* A centred, symbol-themed receipt for the high ladder. The inline banner
+     still reports the result; this layer adds the flourish. */
+  function showWinPopup(data, match) {
+    if (match === undefined) match = bestPopupMatch(data);
+    var notable = Boolean(match) || Boolean(data.feature)
       || Number(data.cascades) >= 3
       || Number(data.payout) >= Number(data.stake) * 5;
     if (!winPopup || !data.win || !notable) {
@@ -555,29 +606,65 @@
       return;
     }
 
-    winPopupLabel.textContent = data.feature
-      ? "Heavenly Tribulation"
-      : data.cascades > 1 ? "Cascade win" : "Win";
-    winPopupAmount.textContent = "+" + money(data.payout) + " SS";
+    winPopup.className = "win-popup";
+    if (winPopupIcon) winPopupIcon.replaceChildren();
 
-    var meta = [];
-    if (data.cascades > 1) meta.push(data.cascades + " cascades");
-    if (Number(data.favorBoost) > 0) {
-      meta.push("Favor +" + Math.round(Number(data.favorBoost) * 100) + "%");
+    if (match) {
+      var symbol = symMap[match.key] || {};
+      winPopup.classList.add("has-icon", "win-popup--" + match.key);
+      winPopupLabel.textContent = symbol.name || "High match";
+
+      if (winPopupIcon) {
+        if (symbol.icon) {
+          var img = document.createElement("img");
+          img.src = symbol.icon;
+          img.alt = "";
+          winPopupIcon.appendChild(img);
+        } else if (symbol.glyph) {
+          var glyph = document.createElement("span");
+          glyph.textContent = symbol.glyph;
+          glyph.style.color = symbol.color || "";
+          glyph.style.fontSize = "2rem";
+          glyph.style.fontWeight = "700";
+          winPopupIcon.appendChild(glyph);
+        }
+      }
+
+      var matchMeta = [];
+      if (match.win.count) matchMeta.push(match.win.count + " matching");
+      if (match.win.tier) matchMeta.push(match.win.tier);
+      if (match.win.mult) matchMeta.push("\u00d7" + Number(match.win.mult).toFixed(0) + " stake");
+      winPopupMeta.textContent = matchMeta.join(" \u00b7 ");
+    } else {
+      winPopupLabel.textContent = data.feature
+        ? "Heavenly Tribulation"
+        : data.cascades > 1 ? "Cascade win" : "Win";
+
+      var meta = [];
+      if (data.cascades > 1) meta.push(data.cascades + " cascades");
+      if (Number(data.favorBoost) > 0) {
+        meta.push("Favor +" + Math.round(Number(data.favorBoost) * 100) + "%");
+      }
+      winPopupMeta.textContent = meta.join(" \u00b7 ");
     }
-    winPopupMeta.textContent = meta.join(" \u00b7 ");
+
+    winPopupAmount.textContent = "+" + money(data.payout) + " SS";
 
     winPopup.classList.remove("is-visible");
     void winPopup.offsetWidth;
     winPopup.classList.add("is-visible");
 
     window.clearTimeout(winPopupTimer);
-    winPopupTimer = window.setTimeout(hideWinPopup, 2600);
+    winPopupTimer = window.setTimeout(hideWinPopup, match ? 3400 : 2600);
   }
 
   function showBanners(data) {
+    /* One receipt per win: a ladder symbol earns the centred popup, while
+       everything else keeps the inline banner underneath the reels. */
+    var match = data.win ? bestPopupMatch(data) : null;
+
     if (data.win) {
-      winBanner.classList.remove("hidden");
+      winBanner.classList.toggle("hidden", Boolean(match));
       lossBanner.classList.add("hidden");
 
       winLabel.textContent   = data.cascades > 1
@@ -588,7 +675,8 @@
       cascadeLabel.textContent = data.cascades > 1
         ? data.cascades + " cascades"
         : "";
-      showWinPopup(data);
+      showWinPopup(data, match);
+      if (match) return;
     } else {
       winBanner.classList.add("hidden");
       lossBanner.classList.remove("hidden");
@@ -641,7 +729,7 @@
       return;
     }
     if (stake > state.balance) {
-      toast("Your Spatial Ring cannot cover that stake.", true);
+      toast("Your wallet cannot cover that stake.", true);
       stopAutoRoll("Auto-roll stopped: balance cannot cover the next stake.");
       return;
     }
