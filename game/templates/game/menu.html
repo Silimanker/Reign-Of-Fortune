@@ -8,7 +8,7 @@
   <div class="grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
 
     <!-- Identity + wallet balance -->
-    <aside class="panel flex flex-col justify-between p-6 sm:p-7">
+    <aside class="panel frame-tile flex flex-col justify-between p-6 sm:p-7">
       <div>
         <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Sanctum</p>
         <h1 class="title-display mt-3 text-2xl text-mist">{{ player.name }}</h1>
@@ -47,8 +47,10 @@
     <div class="grid gap-6">
 
       <a href="{% url 'game:modes' %}"
-         class="panel group relative flex min-h-[240px] flex-col justify-end overflow-hidden p-6 sm:p-8">
+         class="panel frame-tile group relative flex min-h-[240px] flex-col justify-end overflow-hidden p-6 sm:p-8">
         <div class="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(224,170,62,.24),transparent_65%)] transition duration-500 group-hover:scale-110"></div>
+        <img src="{% static 'game/icons/dao_emblem.png' %}" alt="" aria-hidden="true"
+             class="tile-emblem hidden select-none pointer-events-none sm:block">
         <p class="relative text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/85">Three trials await</p>
         <h2 class="relative title-display mt-3 text-3xl leading-tight text-mist sm:text-4xl">Enter the Trials</h2>
         <p class="relative mt-3 max-w-[44ch] text-sm leading-relaxed text-mist-dim">
@@ -62,7 +64,7 @@
       </a>
 
       <div class="grid gap-6 sm:grid-cols-2">
-        <a href="{% url 'game:topup' %}" class="panel group p-6 transition hover:border-gold/50">
+        <a href="{% url 'game:topup' %}" class="panel frame-tile group p-6 transition hover:border-gold/50">
           <div class="flex items-start justify-between">
             <span class="text-[11px] font-semibold uppercase tracking-[0.28em] text-mist-faint">Deposit</span>
             <span class="num text-xs text-jade">1 SS = &#8369;1</span>
@@ -74,7 +76,7 @@
           <span class="mt-5 inline-block text-sm text-gold-lt transition group-hover:translate-x-0.5">Add stones &rarr;</span>
         </a>
 
-        <a href="{% url 'game:ring' %}" class="panel group p-6 transition hover:border-gold/50">
+        <a href="{% url 'game:ring' %}" class="panel frame-tile group p-6 transition hover:border-gold/50">
           <div class="flex items-start justify-between">
             <span class="text-[11px] font-semibold uppercase tracking-[0.28em] text-mist-faint">Withdraw</span>
           </div>
@@ -87,7 +89,7 @@
       </div>
 
       <div class="grid gap-6 sm:grid-cols-2">
-        <a href="{% url 'game:paytable' %}" class="panel flex items-center justify-between gap-4 p-5 transition hover:border-gold/50">
+        <a href="{% url 'game:paytable' %}" class="panel frame-tile flex items-center justify-between gap-4 p-5 transition hover:border-gold/50">
           <div>
             <h3 class="title-display text-base text-mist">Paytable &amp; Odds</h3>
             <p class="mt-1 text-xs text-mist-dim">Cell weights, payouts, house margin — 6×5 grid.</p>
@@ -95,7 +97,7 @@
           <span class="num text-sm text-gold">6&times;5</span>
         </a>
 
-        <form action="{% url 'game:reset' %}" method="post" class="panel flex items-center justify-between gap-4 p-5">
+        <form action="{% url 'game:reset' %}" method="post" class="panel frame-tile flex items-center justify-between gap-4 p-5">
           {% csrf_token %}
           <div>
             <h3 class="title-display text-base text-mist">Reset Wallet</h3>
@@ -106,7 +108,7 @@
       </div>
 
       {% if recent %}
-      <section class="panel p-6">
+      <section class="panel frame-tile p-6">
         <div class="flex items-baseline justify-between">
           <h3 class="title-display text-base text-mist">Last spins</h3>
           <a href="{% url 'game:paytable' %}" class="text-xs text-mist-faint hover:text-mist">How the odds work</a>
