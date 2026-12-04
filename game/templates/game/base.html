@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'game/css/app.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'game/css/app.css' %}?v=12">
   {% block head %}{% endblock %}
 </head>
 <body class="min-h-[100dvh] antialiased {% block body_class %}{% endblock %}">
@@ -32,6 +32,7 @@
         {% url 'game:ring' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Spatial Ring</a>
         {% url 'game:topup' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Top Up</a>
         {% url 'game:paytable' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Paytable</a>
+        {% url 'game:settings' as u %}<a href="{{ u }}" class="site-nav-link {% if request.path == u %}is-active{% endif %}">Settings</a>
       </nav>
 
       <div class="ml-auto flex items-center gap-3 py-3">
@@ -70,7 +71,9 @@
   <main>{% block content %}{% endblock %}</main>
 
   {% block music %}{% endblock %}
-  <script src="{% static 'game/js/music.js' %}?v=4" defer></script>
+  <script src="{% static 'game/js/audio.js' %}?v=1"></script>
+  <script src="{% static 'game/js/sfx.js' %}?v=2"></script>
+  <script src="{% static 'game/js/music.js' %}?v=5" defer></script>
   {% block scripts %}{% endblock %}
   <script>
     document.querySelectorAll("[data-toast]").forEach(function (t) {

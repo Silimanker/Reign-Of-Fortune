@@ -1,0 +1,289 @@
+{% extends "game/base.html" %}
+{% load static humanize %}
+{% block title %}Settings – Reign of Fortune{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1100px] px-3 py-6 sm:px-6 sm:py-10">
+  <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Preferences</p>
+  <h1 class="title-display mt-2 text-3xl leading-tight text-mist sm:text-4xl">Settings</h1>
+  <p class="mt-2 max-w-[65ch] text-sm leading-relaxed text-mist-dim">
+    Manage your cultivator, the sound of the hall, and the account behind the ring.
+  </p>
+
+  <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,330px)]">
+
+    <div class="flex min-w-0 flex-col gap-5">
+
+      {# ── profile ── #}
+      <section class="panel p-5 sm:p-6">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 class="title-display text-xl text-mist">Cultivator</h2>
+          <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Profile</span>
+        </div>
+        <form method="post" action="{% url 'game:settings' %}" class="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="profile">
+          <div class="min-w-0">
+            <label class="label" for="settings-name">Display name</label>
+            <input class="field" type="text" id="settings-name" name="name"
+                   value="{{ profile_form.name.value|default_if_none:'' }}"
+                   minlength="2" maxlength="60" autocomplete="name" required>
+            {% for error in profile_form.name.errors %}
+            <p class="mt-1 text-xs text-ember">{{ error }}</p>
+            {% endfor %}
+          </div>
+          <div class="min-w-0">
+            <label class="label" for="settings-email">Email</label>
+            <input class="field opacity-70" type="email" id="settings-email"
+                   value="{{ request.user.email }}" readonly>
+            <p class="mt-1 text-[11px] text-mist-faint">Sign-in address. Contact support to change it.</p>
+          </div>
+          <div class="sm:col-span-2">
+            <button type="submit" class="btn btn-ghost px-5 py-2.5 text-sm">Save name</button>
+          </div>
+        </form>
+      </section>
+
+      {# ── audio ── #}
+      <section class="panel p-5 sm:p-6">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 class="title-display text-xl text-mist">Sound</h2>
+          <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Music &amp; effects</span>
+        </div>
+        <p class="mt-2 text-sm leading-relaxed text-mist-dim">
+          Music and effects have separate volume and mute controls. Lowering the
+          loop no longer hides the reels.
+        </p>
+
+        <div class="mt-5 space-y-5">
+          <div class="rounded-xl border border-line/70 bg-ink-2/60 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-semibold text-mist">Background music</p>
+                <p class="mt-0.5 text-[11px] text-mist-faint">Loops per screen; resumes where it stopped.</p>
+              </div>
+              <button type="button" data-audio-mute="musicMuted"
+                      class="btn btn-ghost min-w-[5.5rem] px-3 py-1.5 text-xs"
+                      aria-pressed="false">On</button>
+            </div>
+            <div class="mt-3 flex items-center gap-3">
+              <input type="range" min="0" max="100" step="1" value="22"
+                     class="w-full accent-gold" data-audio-range="musicVolume"
+                     aria-label="Background music volume">
+              <output class="num w-12 shrink-0 text-right text-sm text-mist-dim"
+                      data-audio-output="musicVolume">22%</output>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-line/70 bg-ink-2/60 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-semibold text-mist">Sound effects</p>
+                <p class="mt-0.5 text-[11px] text-mist-faint">Reels, wins, thunder and button cues.</p>
+              </div>
+              <button type="button" data-audio-mute="sfxMuted"
+                      class="btn btn-ghost min-w-[5.5rem] px-3 py-1.5 text-xs"
+                      aria-pressed="false">On</button>
+            </div>
+            <div class="mt-3 flex items-center gap-3">
+              <input type="range" min="0" max="100" step="1" value="90"
+                     class="w-full accent-gold" data-audio-range="sfxVolume"
+                     aria-label="Sound effect volume">
+              <output class="num w-12 shrink-0 text-right text-sm text-mist-dim"
+                      data-audio-output="sfxVolume">90%</output>
+            </div>
+            <button type="button" id="previewSfx" class="btn btn-ghost mt-3 px-4 py-2 text-xs">
+              Test sound
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {# ── security ── #}
+      <section class="panel p-5 sm:p-6">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 class="title-display text-xl text-mist">Security</h2>
+          <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Password</span>
+        </div>
+
+        <form method="post" action="{% url 'game:settings' %}" class="mt-4 grid gap-4">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="password">
+          {% if password_form.non_field_errors %}
+          <p class="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-sm text-ember">
+            {{ password_form.non_field_errors|join:" " }}
+          </p>
+          {% endif %}
+          <div>
+            <label class="label" for="current-password">Current password</label>
+            <input class="field" type="password" id="current-password" name="current_password"
+                   autocomplete="current-password" required>
+            {% for error in password_form.current_password.errors %}
+            <p class="mt-1 text-xs text-ember">{{ error }}</p>
+            {% endfor %}
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="label" for="new-password">New password</label>
+              <input class="field" type="password" id="new-password" name="new_password"
+                     minlength="8" autocomplete="new-password" required>
+              {% for error in password_form.new_password.errors %}
+              <p class="mt-1 text-xs text-ember">{{ error }}</p>
+              {% endfor %}
+            </div>
+            <div>
+              <label class="label" for="confirm-password">Confirm new password</label>
+              <input class="field" type="password" id="confirm-password" name="confirm"
+                     minlength="8" autocomplete="new-password" required>
+              {% for error in password_form.confirm.errors %}
+              <p class="mt-1 text-xs text-ember">{{ error }}</p>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" class="btn btn-ghost px-5 py-2.5 text-sm">Change password</button>
+            <span class="text-[11px] text-mist-faint">At least 8 characters.</span>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    {# ── right column ── #}
+    <aside class="flex min-w-0 flex-col gap-5">
+
+      <section class="panel p-5 sm:p-6">
+        <h2 class="title-display text-lg text-mist">Account</h2>
+        <dl class="mt-4 space-y-3 text-sm">
+          <div class="flex items-center justify-between gap-3">
+            <dt class="text-mist-faint">Ring</dt>
+            <dd class="num font-semibold text-gold-lt">{{ player.spirit_stones|intcomma }} SS</dd>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <dt class="text-mist-faint">Member since</dt>
+            <dd class="text-mist-dim">{{ request.user.date_joined|date:"M j, Y" }}</dd>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <dt class="text-mist-faint">Terms accepted</dt>
+            <dd class="text-mist-dim">
+              {% if player.terms_accepted_at %}{{ player.terms_accepted_at|date:"M j, Y" }}{% else %}Not yet{% endif %}
+            </dd>
+          </div>
+          {% if pending %}
+          <div class="flex items-center justify-between gap-3">
+            <dt class="text-mist-faint">Pending payout</dt>
+            <dd class="num text-mist-dim">₱{{ pending.amount|intcomma }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+        <div class="mt-5 grid gap-2">
+          <a href="{% url 'game:ring' %}" class="btn btn-ghost py-2.5 text-sm text-center">Open the Spatial Ring</a>
+          <a href="{% url 'game:paytable' %}" class="btn btn-ghost py-2.5 text-sm text-center">Read the paytable</a>
+        </div>
+        <form method="post" action="{% url 'game:sign_out' %}" class="mt-2">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost w-full py-2.5 text-sm">Sign out</button>
+        </form>
+      </section>
+
+      <section class="panel border-ember/40 p-5 sm:p-6">
+        <h2 class="title-display text-lg text-ember">Delete account</h2>
+        <p class="mt-2 text-sm leading-relaxed text-mist-dim">
+          This permanently erases the cultivator, Spirit Stones, ledger and round
+          history. Pending withdrawals are cancelled and cannot be recovered.
+        </p>
+        <details class="mt-4 rounded-xl border border-ember/30 bg-ink-2/60 p-4">
+          <summary class="cursor-pointer text-sm font-semibold text-ember">Show deletion form</summary>
+          <form method="post" action="{% url 'game:settings' %}" class="mt-4 grid gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <div>
+              <label class="label" for="delete-password">Current password</label>
+              <input class="field" type="password" id="delete-password" name="password"
+                     autocomplete="current-password" required>
+              {% for error in delete_form.password.errors %}
+              <p class="mt-1 text-xs text-ember">{{ error }}</p>
+              {% endfor %}
+            </div>
+            <div>
+              <label class="label" for="delete-confirm">Type DELETE</label>
+              <input class="field" type="text" id="delete-confirm" name="confirm"
+                     autocomplete="off" placeholder="DELETE" required>
+              {% for error in delete_form.confirm.errors %}
+              <p class="mt-1 text-xs text-ember">{{ error }}</p>
+              {% endfor %}
+            </div>
+            <button type="submit" class="btn w-full border border-ember/60 bg-ember/10 py-2.5 text-sm text-ember hover:bg-ember/20">
+              Permanently delete
+            </button>
+          </form>
+        </details>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var audio = window.ROF_AUDIO;
+    if (!audio) return;
+
+    function percent(value) {
+      return Math.round(value * 100) + "%";
+    }
+
+    function paint(prefs) {
+      document.querySelectorAll("[data-audio-range]").forEach(function (input) {
+        input.value = Math.round(prefs[input.dataset.audioRange] * 100);
+      });
+      document.querySelectorAll("[data-audio-output]").forEach(function (output) {
+        output.textContent = percent(prefs[output.dataset.audioOutput]);
+      });
+      document.querySelectorAll("[data-audio-mute]").forEach(function (button) {
+        var muted = prefs[button.dataset.audioMute];
+        button.textContent = muted ? "Muted" : "On";
+        button.classList.toggle("is-muted", muted);
+        button.setAttribute("aria-pressed", muted ? "true" : "false");
+      });
+    }
+
+    audio.subscribe(paint);
+
+    document.querySelectorAll("[data-audio-range]").forEach(function (input) {
+      input.addEventListener("input", function () {
+        var patch = {};
+        patch[input.dataset.audioRange] = Number(input.value) / 100;
+        audio.write(patch);
+        var output = document.querySelector('[data-audio-output="' + input.dataset.audioRange + '"]');
+        if (output) output.textContent = percent(Number(input.value) / 100);
+      });
+      input.addEventListener("change", function () {
+        if (input.dataset.audioRange === "sfxVolume" && window.ROF_SFX) {
+          window.ROF_SFX.preview();
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-audio-mute]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var key = button.dataset.audioMute;
+        var prefs = audio.read();
+        var patch = {};
+        patch[key] = !prefs[key];
+        audio.write(patch);
+        if (key === "sfxMuted" && !patch[key] && window.ROF_SFX) {
+          window.ROF_SFX.preview();
+        }
+      });
+    });
+
+    var preview = document.getElementById("previewSfx");
+    if (preview) {
+      preview.addEventListener("click", function () {
+        if (window.ROF_SFX) window.ROF_SFX.preview();
+      });
+    }
+  })();
+</script>
+{% endblock %}

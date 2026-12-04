@@ -6,9 +6,10 @@ from functools import wraps
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
@@ -29,9 +30,7 @@ LANDING_TRACK = "game/audio/landing_page.mp3"
 
 def _current_player(request):
     """Wallet for the signed-in user, or ``None`` for an anonymous visitor."""
-    if not request.user.is_authenticated:
-        return None
-    return wallet.player_for(request.user)
+    return wallet.player_for_request(request)
 
 
 def _safe_next(request) -> str:
@@ -51,7 +50,7 @@ def terms_required(view):
     @login_required
     @wraps(view)
     def _wrapped(request, *args, **kwargs):
-        player = wallet.player_for(request.user)
+        player = wallet.player_for_request(request)
         if player.terms_accepted_at is None:
             return redirect("game:splash")
         return view(request, *args, **kwargs)
@@ -120,8 +119,8 @@ def sign_in(request):
             form.add_error(None, "Email or password is incorrect.")
         else:
             login(request, user)
-            player = wallet.player_for(user)
-            if player.terms_accepted_at is None:
+            player = _current_player(request)
+            if player is None or player.terms_accepted_at is None:
                 return redirect("game:splash")
             return redirect(_safe_next(request) or "game:menu")
 
@@ -141,13 +140,17 @@ def register(request):
 
     form = forms.RegisterForm(request.POST)
     if form.is_valid():
-        user = form.save()
-        login(request, user)
-        messages.success(
-            request,
-            f"Welcome, {user.first_name}. Review and accept the Terms to enter the realm.",
-        )
-        return redirect("game:splash")
+        try:
+            user = form.save()
+        except ValidationError as exc:
+            form.add_error("email", exc)
+        else:
+            login(request, user)
+            messages.success(
+                request,
+                f"Welcome, {user.first_name}. Review and accept the Terms to enter the realm.",
+            )
+            return redirect("game:splash")
 
     return render(
         request,
@@ -161,6 +164,56 @@ def sign_out(request):
     logout(request)
     messages.success(request, "You have left the realm. Your ring is safe until you return.")
     return redirect("game:splash")
+
+
+@login_required
+def account_settings(request):
+    player = _current_player(request)
+    profile_form = forms.ProfileForm(initial={"name": request.user.first_name})
+    password_form = forms.ChangePasswordForm(user=request.user)
+    delete_form = forms.DeleteAccountForm(user=request.user)
+
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+
+        if action == "profile":
+            profile_form = forms.ProfileForm(request.POST)
+            if profile_form.is_valid():
+                name = profile_form.cleaned_data["name"]
+                request.user.first_name = name
+                request.user.save(update_fields=["first_name"])
+                if player is not None:
+                    player.name = name
+                    player.save(update_fields=["name", "updated_at"])
+                messages.success(request, "Cultivator name updated.")
+                return redirect("game:settings")
+
+        elif action == "password":
+            password_form = forms.ChangePasswordForm(request.user, request.POST)
+            if password_form.is_valid():
+                password_form.save()
+                update_session_auth_hash(request, request.user)
+                messages.success(request, "Password changed. Your other sessions can no longer use the old one.")
+                return redirect("game:settings")
+
+        elif action == "delete":
+            if delete_form.is_valid():
+                request.user.delete()
+                logout(request)
+                messages.success(request, "Your account, ring and ledger have been erased.")
+                return redirect("game:splash")
+            messages.error(request, "Account not deleted. Check your password and the confirmation word.")
+
+        else:
+            messages.error(request, "Unknown settings action.")
+            return redirect("game:settings")
+
+    return render(request, "game/settings.html", {
+        "profile_form": profile_form,
+        "password_form": password_form,
+        "delete_form": delete_form,
+        "pending": wallet.pending_cashout(player) if player else None,
+    })
 
 
 @login_required
@@ -178,13 +231,12 @@ def accept_terms(request):
 
 @terms_required
 def menu(request):
-    player = wallet.player_for(request.user)
+    player = _current_player(request)
     recent = list(GameRound.objects.filter(player=player)[:6])
     return render(request, "game/menu.html", {
         "player": player,
         "modes": slots.MODES,
         "recent": recent,
-        "pending_cashout": wallet.pending_cashout(player),
     })
 
 
@@ -237,13 +289,22 @@ def topup_submit(request):
 
 @terms_required
 def spatial_ring(request):
-    player = wallet.player_for(request.user)
+    player = _current_player(request)
+    transactions = list(Transaction.objects.filter(player=player)[:60])
+    # A pending cashout is always one of the newest rows, so read it from the
+    # ledger page we already fetched instead of paying for a second query.
+    pending = next(
+        (t for t in transactions
+         if t.kind == Transaction.Kind.CASHOUT
+         and t.status == Transaction.Status.PENDING),
+        None,
+    )
     return render(request, "game/ring.html", {
         "player": player,
-        "transactions": Transaction.objects.filter(player=player)[:60],
+        "transactions": transactions,
         "cashout_min": wallet.CASHOUT_MIN,
         "methods": wallet.CASHOUT_METHODS,
-        "pending": wallet.pending_cashout(player),
+        "pending": pending,
     })
 
 
@@ -306,7 +367,7 @@ def slot_screen(request, slug):
     if mode is None:
         return redirect("game:modes")
 
-    player = wallet.player_for(request.user)
+    player = _current_player(request)
 
     config = {
         "spinUrl": reverse("game:spin"),
@@ -412,7 +473,7 @@ def reset_demo(request):
 def spin(request):
     if not request.user.is_authenticated:
         return JsonResponse({"ok": False, "error": "Sign in to spin."}, status=401)
-    player = wallet.player_for(request.user)
+    player = _current_player(request)
     if player.terms_accepted_at is None:
         return JsonResponse(
             {"ok": False, "error": "Accept the Terms of Service to play."}, status=403)

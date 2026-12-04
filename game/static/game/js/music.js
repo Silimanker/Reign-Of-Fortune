@@ -17,7 +17,6 @@
   "use strict";
 
   var OWNER_KEY = "rof:music-owner";
-  var MUTE_KEY = "rof:music-muted";
   var POS_KEY = "rof:music-position";
 
   var token = "m" + Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -69,18 +68,13 @@
 
   var src = audio.getAttribute("src") || "";
   var track = dock.getAttribute("data-track") || "music";
-  var muted = false;
+  var prefs = window.ROF_AUDIO
+    ? window.ROF_AUDIO.read()
+    : { musicMuted: false, musicVolume: 0.22 };
+  var muted = prefs.musicMuted;
   var started = false;
   var armed = false;
   var lastSaved = 0;
-
-  function readMuted() {
-    return storageGet(MUTE_KEY) === "1";
-  }
-
-  function writeMuted(value) {
-    storageSet(MUTE_KEY, value ? "1" : "0");
-  }
 
   function readPosition() {
     try {
@@ -149,9 +143,20 @@
     if (!audio.paused) audio.pause();
   }
 
-  muted = readMuted();
+  muted = prefs.musicMuted;
   audio.muted = muted;
-  audio.volume = 0.6;
+  audio.volume = prefs.musicVolume;
+
+  if (window.ROF_AUDIO) {
+    window.ROF_AUDIO.subscribe(function (next) {
+      prefs = next;
+      muted = next.musicMuted;
+      audio.muted = muted;
+      audio.volume = next.musicVolume;
+      paint();
+      if (!muted) attempt();
+    });
+  }
 
   if (audio.error) {
     dock.hidden = true;
@@ -217,10 +222,11 @@
   });
 
   toggle.addEventListener("click", function () {
-    muted = !muted;
+    prefs = window.ROF_AUDIO
+      ? window.ROF_AUDIO.write({ musicMuted: !muted })
+      : { musicMuted: !muted, musicVolume: audio.volume };
+    muted = prefs.musicMuted;
     audio.muted = muted;
-    writeMuted(muted);
-    if (window.ROF_SFX) window.ROF_SFX.setMuted(muted);
     paint();
     if (!muted) attempt();
   });
