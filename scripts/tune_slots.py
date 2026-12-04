@@ -1,14 +1,3 @@
-"""Reign of Fortune - reel tuner.
-
-Bisects the one number each table owns (``royal_mass``: the share of the 30
-cells spent on J-A tiles) until a Monte-Carlo of the *whole* game - cascades,
-the Heavenly Tribulation bonus, retriggers - lands on the table's RTP target.
-
-Run from the project root::
-
-    python scripts/tune_slots.py            # tune + print
-    python scripts/tune_slots.py --check    # validate baked values only
-"""
 
 from __future__ import annotations
 
@@ -21,21 +10,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "reign.settings")
 
-import django  # noqa: E402
+import django
 
 django.setup()
 
-from game import slots  # noqa: E402
+from game import slots
 
 BISECT_SPINS = 100_000
 FINAL_SPINS = 500_000
-BISECT_SEED = 20261102        # fixed across iterations: variance reduction
+BISECT_SEED = 20261102
 ITERS = 16
-
 
 def measure(mode: engine.Mode, royal_mass: float, spins: int, seed: int) -> dict:
     return engine.simulate(replace(mode, royal_mass=royal_mass), spins=spins, seed=seed)
-
 
 def tune(mode: engine.Mode, verbose: bool = True) -> float:
     lo, hi = 0.60, 0.65
@@ -49,12 +36,11 @@ def tune(mode: engine.Mode, verbose: bool = True) -> float:
             print(f"  [{mode.slug}] iter {i:2d}  royal_mass={mid:.4f}  rtp={rtp:.4f}  "
                   f"target={mode.rtp:.2f}")
         if rtp > mode.rtp:
-            hi = mid          # more script mass raises the return in the tuned range
+            hi = mid
         else:
             lo = mid
 
     return round(best, 6)
-
 
 def report(mode: engine.Mode, spins: int = FINAL_SPINS, seed: int = BISECT_SEED) -> dict:
     stats = engine.simulate(mode, spins=spins, seed=seed)
@@ -72,7 +58,6 @@ def report(mode: engine.Mode, spins: int = FINAL_SPINS, seed: int = BISECT_SEED)
     print(f"  share of return from bonus {stats['feature_share']:.2%}")
     print(f"  spread vs target ........ {stats['rtp'] - mode.rtp:+.4%}")
     return stats
-
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -93,7 +78,6 @@ def main() -> None:
     else:
         for mode in engine.MODES:
             report(mode, spins=args.spins)
-
 
 if __name__ == "__main__":
     main()
