@@ -3,7 +3,7 @@
 {% block title %}{{ mode.name }} – Reign of Fortune{% endblock %}
 
 {% block head %}
-<script type="application/json" id="rof-config">{{ config_json|safe }}</script>
+{{ config|json_script:"rof-config" }}
 {% endblock %}
 
 {% block content %}
@@ -181,7 +181,7 @@
           {% for r in recent %}
           <li class="flex items-center gap-3 rounded-lg border border-line/70 bg-ink-2/70 px-3 py-2">
             {% if r.result_icon %}
-            <img src="{% static 'game/icons/' %}{{ r.result_icon }}" alt="" class="h-7 w-7 object-contain">
+            <img src="{% static 'game/slot_machine_icons/' %}{{ r.result_icon }}" alt="" class="h-7 w-7 object-contain">
             {% else %}
             <span class="flex h-7 w-7 items-center justify-center text-sm font-bold text-mist-faint">♦</span>
             {% endif %}
@@ -317,7 +317,7 @@
   </div>
   <div class="tribulation-card">
     <p class="tribulation-kicker">The storm subsides</p>
-    <img src="{% static 'game/icons/heavenly_tribulation.png' %}" alt=""
+    <img src="{% static 'game/slot_machine_icons/heavenly_tribulation.png' %}" alt=""
          class="tribulation-seal">
     <h2 id="featureOverlayTitle" class="tribulation-title">Heavenly <span>Tribulation</span></h2>
     <p id="featureOverlayText" class="tribulation-line"></p>

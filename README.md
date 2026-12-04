@@ -128,7 +128,10 @@ game/
   templatetags/
     formats.py         compact_money display filter
   templates/game/      Django templates
-  static/game/         Assets: src/ (Tailwind source) + css/, js/, icons/, img/, audio/, fonts/, buttons/
+  static/game/         Assets: src/ (Tailwind source) + css/, js/, img/, audio/, fonts/, buttons/
+    slot_machine_icons/  Reel symbols, favicon and the dao emblem served to the browser
+source_art/
+  slot_machine_icons/  Original artwork as delivered; byte-identical to the served copies
 scripts/
   tune_slots.py        Bisects each table's reel mix until measured RTP hits target
   probe_slots.py       Quick RTP / hit-rate sweep while tuning
@@ -154,6 +157,39 @@ scripts/
   limits, then channel lists.
 - **Submitted source carries no comments or docstrings**; names and this
   README carry the explanation.
+
+## Security notes
+
+Settings are environment driven and fail closed once `DJANGO_DEBUG` is off:
+
+- `DJANGO_DEBUG=0` requires `DJANGO_SECRET_KEY`; the development key can no
+  longer be used in its place.
+- With debug off, `DJANGO_ALLOWED_HOSTS` defaults to `localhost,127.0.0.1`
+  instead of `*`, so a missing value cannot accept forged `Host` headers.
+- `DJANGO_SECURE_TRANSPORT=1` turns on HTTPS redirect, HSTS (one year,
+  subdomains, preload) and `Secure` session/CSRF cookies. It also trusts
+  `X-Forwarded-Proto`, which is what a TLS-terminating proxy such as Supabase
+  or a PaaS router sends. Leave it `0` for local `http://127.0.0.1`.
+- Sessions are signed cookies with `HttpOnly` and `SameSite=Lax`; CSRF
+  protection stays on for every state-changing route (`sign_out`,
+  `topup_submit`, `cashout_submit`, `reset_demo`, `api/spin`). The spin
+  endpoint is also guarded by the CSRF token read from the page meta tag.
+- Redirect targets pass through `safe_next_url`, which only accepts same-host
+  URLs, so `?next=` cannot bounce a player off-site.
+- Player rows are locked with `select_for_update` inside a transaction before
+  a stake, top-up or cashout is applied, so concurrent spins cannot spend the
+  same balance twice.
+- The client payload is never trusted for the outcome: the grid comes from the
+  server engine, staked amounts are validated against the table limits, and
+  forced test spins only work while `BETA_TOOLS` (i.e. debug) is on.
+
+The prototype keeps no payment gateway: `topup_submit` credits the balance
+from a submitted amount, and `cashout_submit` queues a `pending` payout that
+nothing settles. That is the documented simulation, so the wallet is a demo
+balance and not real money. Before any public deployment, add a payment
+provider, rate-limit sign-in, and enable Django's password validators
+(`AUTH_PASSWORD_VALIDATORS`), which are intentionally empty here so a review
+account can use a short demo password.
 
 ## Tests
 

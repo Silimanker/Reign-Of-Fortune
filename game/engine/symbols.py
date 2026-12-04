@@ -55,7 +55,7 @@ class Symbol:
 
     @property
     def url(self) -> str:
-        return static(f"game/icons/{self.icon}") if self.icon else ""
+        return static(f"game/slot_machine_icons/{self.icon}") if self.icon else ""
 
     @property
     def scatter(self) -> bool:
