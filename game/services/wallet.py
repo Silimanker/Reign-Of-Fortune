@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from django.db import transaction as db_transaction
 
-from .models import Player, Transaction
+from ..models import Player, Transaction
 
 STARTING_STONES = Decimal("5000.00")
 CASHOUT_MIN = Decimal("100.00")

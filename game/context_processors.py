@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from . import wallet
+from .services import wallet
 
 
 def realm(request):

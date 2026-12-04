@@ -9,7 +9,8 @@ from django.contrib.staticfiles import finders
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from . import slots, wallet
+from . import engine
+from .services import wallet
 from .models import GameRound, Transaction
 
 User = get_user_model()
@@ -17,54 +18,54 @@ User = get_user_model()
 
 class SlotEngineTests(SimpleTestCase):
     def test_pay_tier_boundaries(self):
-        self.assertIsNone(slots.count_tier(7))
-        self.assertEqual(slots.count_tier(8), slots.PAY_TIER_8)
-        self.assertEqual(slots.count_tier(9), slots.PAY_TIER_8)
-        self.assertEqual(slots.count_tier(10), slots.PAY_TIER_10)
-        self.assertEqual(slots.count_tier(11), slots.PAY_TIER_10)
-        self.assertEqual(slots.count_tier(12), slots.PAY_TIER_12)
+        self.assertIsNone(engine.count_tier(7))
+        self.assertEqual(engine.count_tier(8), engine.PAY_TIER_8)
+        self.assertEqual(engine.count_tier(9), engine.PAY_TIER_8)
+        self.assertEqual(engine.count_tier(10), engine.PAY_TIER_10)
+        self.assertEqual(engine.count_tier(11), engine.PAY_TIER_10)
+        self.assertEqual(engine.count_tier(12), engine.PAY_TIER_12)
 
     def test_each_table_has_a_normalized_distribution(self):
-        for mode in slots.MODES:
+        for mode in engine.MODES:
             with self.subTest(mode=mode.slug):
                 self.assertAlmostEqual(sum(mode.weights), 1.0)
                 self.assertTrue(all(weight > 0 for weight in mode.weights))
 
     def test_non_winning_chain_keeps_the_actual_grid(self):
-        grid = [slots.GRID_KEYS[i % 5] for i in range(slots.CELLS)]
-        result = slots.resolve_chain(grid, 1, slots.MODES[0].weights)
+        grid = [engine.GRID_KEYS[i % 5] for i in range(engine.CELLS)]
+        result = engine.resolve_chain(grid, 1, engine.MODES[0].weights)
 
         self.assertEqual(result["initial_grid"], grid)
         self.assertEqual(result["final_grid"], grid)
         self.assertEqual(result["steps"], [])
 
     def test_simulator_distinguishes_any_payout_from_net_positive(self):
-        stats = slots.simulate(slots.MODES[0], spins=500, seed=20261102)
+        stats = engine.simulate(engine.MODES[0], spins=500, seed=20261102)
 
         self.assertGreaterEqual(stats["profit_rate"], 0)
         self.assertLessEqual(stats["profit_rate"], stats["hit_rate"])
 
     def test_forced_grid_holds_the_requested_symbol_count(self):
-        grid = slots.forced_grid(slots.MODES[0].weights, "phoenix_feather", 12)
+        grid = engine.forced_grid(engine.MODES[0].weights, "phoenix_feather", 12)
 
-        self.assertEqual(len(grid), slots.CELLS)
+        self.assertEqual(len(grid), engine.CELLS)
         self.assertEqual(grid.count("phoenix_feather"), 12)
 
     def test_forced_grid_keeps_scatter_tiers_exact(self):
-        grid = slots.forced_grid(slots.MODES[0].weights, "dao_emblem", 4)
+        grid = engine.forced_grid(engine.MODES[0].weights, "dao_emblem", 4)
 
-        self.assertEqual(slots.scatter_count(grid), 4)
+        self.assertEqual(engine.scatter_count(grid), 4)
 
-        lightning = slots.forced_grid(slots.MODES[0].weights, "heavenly_tribulation", 5)
-        self.assertEqual(slots.scatter_count(lightning), 5)
+        lightning = engine.forced_grid(engine.MODES[0].weights, "heavenly_tribulation", 5)
+        self.assertEqual(engine.scatter_count(lightning), 5)
 
     def test_forced_grid_clamps_impossible_counts(self):
         self.assertEqual(
-            slots.forced_grid(slots.MODES[0].weights, "dao_emblem", 99).count("dao_emblem"),
-            slots.CELLS,
+            engine.forced_grid(engine.MODES[0].weights, "dao_emblem", 99).count("dao_emblem"),
+            engine.CELLS,
         )
         self.assertEqual(
-            slots.forced_grid(slots.MODES[0].weights, "dao_emblem", -3).count("dao_emblem"),
+            engine.forced_grid(engine.MODES[0].weights, "dao_emblem", -3).count("dao_emblem"),
             0,
         )
 
@@ -287,15 +288,15 @@ class SpinFlowTests(WalletMixin, TestCase):
             "base": {
                 "total": 1.0,
                 "steps": [{
-                    "grid": ["spirit_leaf"] * slots.CELLS,
+                    "grid": ["spirit_leaf"] * engine.CELLS,
                     "cells": list(range(8)),
                     "wins": [{"key": "spirit_leaf", "name": "Spirit Leaf",
-                              "count": 8, "tier": slots.PAY_TIER_8, "mult": 2.5}],
+                              "count": 8, "tier": engine.PAY_TIER_8, "mult": 2.5}],
                     "mult": 1.0,
                     "payout": 1.0,
                 }],
-                "initial_grid": ["spirit_leaf"] * slots.CELLS,
-                "final_grid": ["jade_bamboo"] * slots.CELLS,
+                "initial_grid": ["spirit_leaf"] * engine.CELLS,
+                "final_grid": ["jade_bamboo"] * engine.CELLS,
                 "scatters": 4,
                 "cascades": 1,
             },
@@ -312,7 +313,7 @@ class SpinFlowTests(WalletMixin, TestCase):
             "win": True,
         }
 
-    @patch("game.slots.spin")
+    @patch("game.engine.spin")
     def test_spin_credits_feature_once_and_persists_slot_summary(self, mocked_spin):
         mocked_spin.return_value = self.feature_result()
         response = self.client.post(
@@ -325,7 +326,7 @@ class SpinFlowTests(WalletMixin, TestCase):
         payload = response.json()
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["payout"], "13.00")
-        self.assertEqual(payload["grid"], ["jade_bamboo"] * slots.CELLS)
+        self.assertEqual(payload["grid"], ["jade_bamboo"] * engine.CELLS)
 
         self.player.refresh_from_db()
         self.assertEqual(self.player.spirit_stones, Decimal("5003.00"))
@@ -349,7 +350,7 @@ class SpinFlowTests(WalletMixin, TestCase):
             Decimal("2.00"),
         )
 
-    @patch("game.slots.spin")
+    @patch("game.engine.spin")
     def test_slot_page_provides_working_csrf_token(self, mocked_spin):
         mocked_spin.return_value = self.feature_result()
         client = Client(enforce_csrf_checks=True)
@@ -383,14 +384,14 @@ class SpinFlowTests(WalletMixin, TestCase):
         self.assertFalse(Transaction.objects.filter(
             player=self.player, kind=Transaction.Kind.STAKE).exists())
 
-    @patch("game.slots.spin")
+    @patch("game.engine.spin")
     def test_non_winning_spin_returns_its_actual_grid(self, mocked_spin):
         mocked_spin.return_value = {
             "base": {
                 "total": 0.0,
                 "steps": [],
-                "initial_grid": ["dao_emblem"] + ["phoenix_feather"] * (slots.CELLS - 1),
-                "final_grid": ["dao_emblem"] + ["phoenix_feather"] * (slots.CELLS - 1),
+                "initial_grid": ["dao_emblem"] + ["phoenix_feather"] * (engine.CELLS - 1),
+                "final_grid": ["dao_emblem"] + ["phoenix_feather"] * (engine.CELLS - 1),
                 "scatters": 1,
                 "cascades": 0,
             },
@@ -463,7 +464,7 @@ class TableAssetTests(WalletMixin, TestCase):
         self.make_player()
 
     def test_every_table_resolves_its_art_plaque_and_loop(self):
-        for mode in slots.MODES:
+        for mode in engine.MODES:
             for url in (mode.art, mode.button, mode.music):
                 path = url.removeprefix(settings.STATIC_URL)
                 with self.subTest(mode=mode.slug, asset=path):
@@ -474,14 +475,14 @@ class TableAssetTests(WalletMixin, TestCase):
         page = self.client.get(reverse("game:modes"))
 
         self.assertEqual(page.status_code, 200)
-        for mode in slots.MODES:
+        for mode in engine.MODES:
             with self.subTest(mode=mode.slug):
                 self.assertContains(page, mode.art)
                 self.assertContains(page, mode.button)
 
     def test_slot_page_uses_the_table_art_and_loop(self):
         self.client.force_login(self.user)
-        mode = slots.MODES[0]
+        mode = engine.MODES[0]
         page = self.client.get(reverse("game:slot", args=[mode.slug]))
 
         self.assertEqual(page.status_code, 200)
@@ -490,14 +491,14 @@ class TableAssetTests(WalletMixin, TestCase):
         self.assertContains(page, "data-music")
 
     def test_splash_omits_the_dock_when_the_landing_track_is_missing(self):
-        with patch("game.views.finders.find", return_value=None):
+        with patch("game.views.access.finders.find", return_value=None):
             page = self.client.get(reverse("game:splash"))
 
         self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, "data-music-audio")
 
     def test_splash_includes_the_dock_when_the_landing_track_exists(self):
-        with patch("game.views.finders.find", return_value="game/audio/landing_page.mp3"):
+        with patch("game.views.access.finders.find", return_value="game/audio/landing_page.mp3"):
             page = self.client.get(reverse("game:splash"))
 
         self.assertContains(page, "data-music-audio")

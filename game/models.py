@@ -118,7 +118,7 @@ class GameRound(models.Model):
     @property
     def result_icon(self) -> str:
         """Icon filename for ``result_key``, or "" when the symbol has none."""
-        from . import slots  # local import: slots must not import models
+        from . import engine
 
         symbol = slots.SYMBOL_BY_KEY.get(self.result_key)
         return symbol.icon if symbol else ""

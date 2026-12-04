@@ -11,8 +11,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.db import transaction as db_transaction
 from django.utils import timezone
 
-from . import slots
-from .models import GameRound, Player, Transaction
+from .. import engine
+from ..models import GameRound, Player, Transaction
 
 TransactionKind = Transaction.Kind
 
@@ -35,7 +35,7 @@ def _money(value) -> Decimal:
 # Validation
 # --------------------------------------------------------------------------- #
 
-def _validate(mode: slots.Mode, stake, player: Player) -> Decimal:
+def _validate(mode: engine.Mode, stake, player: Player) -> Decimal:
     try:
         stake = _money(stake)
     except (InvalidOperation, TypeError, ValueError):
@@ -55,13 +55,13 @@ def _validate(mode: slots.Mode, stake, player: Player) -> Decimal:
 # Spin → result → JSON response
 # --------------------------------------------------------------------------- #
 
-def perform_spin(player: Player, mode: slots.Mode, stake,
+def perform_spin(player: Player, mode: engine.Mode, stake,
                  forced: dict | None = None) -> dict:
     with db_transaction.atomic():
         locked = Player.objects.select_for_update().get(pk=player.pk)
         stake = _validate(mode, stake, locked)
 
-        result = slots.spin(mode, float(stake), forced)
+        result = engine.spin(mode, float(stake), forced)
         total_payout = _money(result["total"])
         feat = result["feature"]
         is_win = result["win"]
@@ -156,7 +156,7 @@ def perform_spin(player: Player, mode: slots.Mode, stake,
             bonus_multiplier=Decimal(str(result["base"]["steps"][0]["mult"]))
                 if result["base"]["steps"] else Decimal("1"),
             result_key=first_sym,
-            result_name=slots.SYMBOL_BY_KEY.get(first_sym, slots.SCATTERS[0]).name,
+            result_name=engine.SYMBOL_BY_KEY.get(first_sym, engine.SCATTERS[0]).name,
             landed_deg=0.0,
             is_free=False,
             is_win=is_win,
@@ -173,7 +173,7 @@ def perform_spin(player: Player, mode: slots.Mode, stake,
                            forced is not None)
 
 
-def _win_note(mode: slots.Mode, result: dict, feat) -> str:
+def _win_note(mode: engine.Mode, result: dict, feat) -> str:
     cascades = result["base"]["cascades"]
     parts = [f"{mode.name}"]
     if cascades:
@@ -197,7 +197,7 @@ def _serialise_steps(steps) -> list[dict]:
     ]
 
 
-def _build_response(player: Player, mode: slots.Mode,
+def _build_response(player: Player, mode: engine.Mode,
                     stake: Decimal, result: dict, feat,
                     total_payout: Decimal, favor_boost: Decimal,
                     favor_was_full: bool, forced: bool = False) -> dict:
