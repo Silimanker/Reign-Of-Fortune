@@ -2,6 +2,7 @@
 db.sqlite3
 *.log
 .env
+.env*.local
 
 # Python
 __pycache__/
@@ -10,9 +11,9 @@ __pycache__/
 .venv/
 venv/
 
-# Django
-db.sqlite3
-*.log
+# Build output
+staticfiles/
+.vercel/
 
 # Node / Tailwind
 node_modules/

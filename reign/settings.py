@@ -25,7 +25,9 @@ def _load_env(path: Path) -> None:
 
 _load_env(BASE_DIR / ".env")
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") not in ("0", "false", "False")
+DEBUG = os.environ.get(
+    "DJANGO_DEBUG", "0" if os.environ.get("VERCEL") else "1"
+) not in ("0", "false", "False")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
 if not SECRET_KEY:
@@ -39,6 +41,25 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", _default_hosts).split(",")
     if host.strip()
 ]
+
+_VERCEL_HOST_VARS = ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL")
+for _var in _VERCEL_HOST_VARS:
+    _vercel_host = os.environ.get(_var, "").strip()
+    if _vercel_host and _vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_vercel_host)
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+for _var in _VERCEL_HOST_VARS:
+    _vercel_host = os.environ.get(_var, "").strip()
+    if not _vercel_host:
+        continue
+    _origin = f"https://{_vercel_host}"
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -157,6 +178,12 @@ def _database_config() -> tuple[dict, bool]:
 DATABASES = {"default": _database_config()[0]}
 USING_SUPABASE = _database_config()[1]
 
+if not DEBUG and not USING_SUPABASE and "test" not in sys.argv:
+    raise ImproperlyConfigured(
+        "Production requires PostgreSQL. Set DB_HOST/DB_USER/DB_PASSWORD "
+        "or DATABASE_URL before deploying."
+    )
+
 AUTHENTICATION_BACKENDS = ["game.auth_backend.RealmModelBackend"]
 
 SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
@@ -171,7 +198,6 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-STATICFILES_DIRS = [BASE_DIR / "game" / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -197,4 +223,4 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_TRANSPORT
 SECURE_HSTS_PRELOAD = SECURE_TRANSPORT
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if SECURE_TRANSPORT else None
 
-BETA_TOOLS = DEBUG
+BETA_TOOLS = _flag("DJANGO_BETA_TOOLS") or DEBUG

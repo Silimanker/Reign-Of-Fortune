@@ -179,7 +179,8 @@ Settings are environment driven and fail closed once `DJANGO_DEBUG` is off:
   same balance twice.
 - The client payload is never trusted for the outcome: the grid comes from the
   server engine, staked amounts are validated against the table limits, and
-  forced test spins only work while `BETA_TOOLS` (i.e. debug) is on.
+  forced test spins only work while `BETA_TOOLS` (debug, or
+  `DJANGO_BETA_TOOLS=1`) is on.
 
 The prototype keeps no payment gateway: `topup_submit` credits the balance
 from a submitted amount, and `cashout_submit` queues a `pending` payout that
@@ -188,6 +189,66 @@ balance and not real money. Before any public deployment, add a payment
 provider, rate-limit sign-in, and enable Django's password validators
 (`AUTH_PASSWORD_VALIDATORS`), which are intentionally empty here so a review
 account can use a short demo password.
+
+## Deploy on Vercel
+
+Vercel detects `manage.py` and the `WSGI_APPLICATION` in `reign/settings.py`,
+runs `collectstatic`, and serves `STATIC_ROOT` from its CDN. No custom
+`api/index.py` is needed.
+
+1. Push the repository to GitHub.
+2. In Vercel, choose **Add New** &rarr; **Project**, import the GitHub repo, and keep
+   the root directory at `./`. The Django preset is detected automatically.
+3. Add these Environment Variables for **Production and Preview** so branch
+   deployments build too:
+
+   | Key | Value |
+   | --- | --- |
+   | `DJANGO_DEBUG` | `0` |
+   | `DJANGO_SECRET_KEY` | A long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
+   | `DJANGO_ALLOWED_HOSTS` | Your custom domain, if any. Vercel's own hosts are added automatically. |
+   | `DJANGO_SECURE_TRANSPORT` | `1` |
+   | `DJANGO_BETA_TOOLS` | `1` while the client reviews; `0` for public traffic |
+   | `DB_HOST` | `aws-1-ap-southeast-2.pooler.supabase.com` |
+   | `DB_PORT` | `5432` (the session pooler already tested here) |
+   | `DB_NAME` | `postgres` |
+   | `DB_USER` | `postgres.ehlprkjwqtoimmlcqqor` |
+   | `DB_PASSWORD` | Your Supabase database password |
+   | `DB_SSLMODE` | `require` |
+   | `DB_POOL_MIN` | `0` |
+   | `DB_POOL_MAX` | `2` |
+
+   Use the split `DB_*` values rather than `DATABASE_URL`; the settings read
+   them first and they tolerate passwords containing `#`, `@` or `:`.
+4. Click **Deploy**. Vercel installs `requirements.txt`, collects static files,
+   and routes every request to the Django function. `.python-version` pins
+   Python 3.12, and `vercel.json` pins the function to `syd1` with a 60 second
+   limit.
+5. Run migrations once against Supabase from your machine (Vercel does not run
+   them during a deploy):
+
+   ```powershell
+   $env:DB_HOST="aws-1-ap-southeast-2.pooler.supabase.com"
+   $env:DB_PORT="5432"
+   $env:DB_NAME="postgres"
+   $env:DB_USER="postgres.ehlprkjwqtoimmlcqqor"
+   $env:DB_PASSWORD="..."
+   $env:DB_SSLMODE="require"
+   python manage.py migrate
+   ```
+
+6. Open the deployment URL and sign in. Set `DJANGO_BETA_TOOLS=0` when the
+   review is over.
+
+The function is pinned to `syd1` in `vercel.json` to sit next to the
+`ap-southeast-2` Supabase project. Keep `DB_POOL_MAX` small: each warm
+function instance keeps its own pool, and Supabase caps concurrent
+connections. If traffic grows, switch `DB_PORT` to `6543` (transaction
+pooler) in a staging project first.
+
+All artwork, music and generated CSS live under `game/static`, so there is no
+media bucket to configure. Rebuild the CSS locally with `npm run css` and commit
+`game/static/game/css/app.css` before deploying after a style change.
 
 ## Tests
 
