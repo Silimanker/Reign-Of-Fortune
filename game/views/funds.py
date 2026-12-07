@@ -41,6 +41,12 @@ def topup_submit(request):
     if method not in wallet.TOPUP_METHODS:
         method = wallet.TOPUP_METHODS[0]
     account = (request.POST.get("account") or "").strip()
+    if not wallet.account_last_four(account):
+        messages.error(
+            request,
+            "Enter the mobile number or bank account you are paying from.",
+        )
+        return redirect("game:topup")
 
     try:
         txn = wallet.top_up(player, amount, method, account=account)
@@ -98,7 +104,7 @@ def cashout_submit(request):
     if len(account_name) < 2:
         messages.error(request, "Enter the full name on the receiving account.")
         return redirect("game:ring")
-    if len(account) < 4:
+    if not wallet.account_last_four(account):
         messages.error(request, "Enter a valid mobile number or bank account number.")
         return redirect("game:ring")
 

@@ -205,6 +205,16 @@
         return;
       }
 
+      var accountInput = form.querySelector("#cashout-account");
+      var accountDigits = (accountInput.value || "").replace(/\D/g, "");
+      if (accountDigits.length < 4) {
+        event.preventDefault();
+        accountInput.setCustomValidity("Enter a valid mobile number or bank account number.");
+        accountInput.reportValidity();
+        accountInput.setCustomValidity("");
+        return;
+      }
+
       event.preventDefault();
       processing = true;
       var method = form.querySelector("#cashout-method").value;

@@ -214,10 +214,35 @@ class PaymentFlowTests(WalletMixin, TestCase):
         self.assertEqual(txn.status, Transaction.Status.DONE)
         self.assertIn("4567", txn.note)
 
+    def test_top_up_requires_the_paying_account(self):
+        response = self.client.post(reverse("game:topup_submit"), {
+            "amount": "500",
+            "method": "GCash",
+            "account": "",
+        })
+
+        self.assertRedirects(response, reverse("game:topup"))
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.spirit_stones, wallet.STARTING_STONES)
+        self.assertFalse(Transaction.objects.filter(
+            player=self.player, kind=Transaction.Kind.TOPUP).exists())
+
+    def test_top_up_masks_a_formatted_account(self):
+        self.client.post(reverse("game:topup_submit"), {
+            "amount": "500",
+            "method": "Bank Transfer",
+            "account": "0917 123 4567",
+        })
+
+        txn = Transaction.objects.filter(
+            player=self.player, kind=Transaction.Kind.TOPUP).get()
+        self.assertIn("•••• 4567", txn.note)
+
     def test_top_up_rejects_an_amount_below_the_minimum(self):
         response = self.client.post(reverse("game:topup_submit"), {
             "amount": "50",
             "method": "GCash",
+            "account": "09171234567",
         })
 
         self.assertRedirects(response, reverse("game:topup"))

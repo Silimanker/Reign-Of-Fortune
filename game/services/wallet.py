@@ -82,6 +82,10 @@ def record(player: Player, kind: str, amount, note: str = "",
         status=status,
     )
 
+def account_last_four(account: str) -> str:
+    digits = "".join(ch for ch in account if ch.isdigit())
+    return digits[-4:] if len(digits) >= 4 else ""
+
 def top_up(player: Player, amount: Decimal, method: str,
            account: str = "") -> Transaction:
     amount = Decimal(amount).quantize(Decimal("0.01"))
@@ -93,7 +97,8 @@ def top_up(player: Player, amount: Decimal, method: str,
         locked = Player.objects.select_for_update().get(pk=player.pk)
         locked.spirit_stones += amount
         locked.save(update_fields=["spirit_stones", "updated_at"])
-        masked = f" •••• {account[-4:]}" if account else ""
+        last_four = account_last_four(account)
+        masked = f" •••• {last_four}" if last_four else ""
         txn = record(locked, Transaction.Kind.TOPUP, amount,
                      note=f"{method}{masked} – Spirit Stone top-up")
     player.spirit_stones = locked.spirit_stones
@@ -110,7 +115,8 @@ def cash_out(player: Player, amount: Decimal, method: str,
             raise ValueError("That is more than your Spatial Ring holds.")
         locked.spirit_stones -= amount
         locked.save(update_fields=["spirit_stones", "updated_at"])
-        masked = f" •••• {account[-4:]}" if account else ""
+        last_four = account_last_four(account)
+        masked = f" •••• {last_four}" if last_four else ""
         holder = f" ({account_name[:40]})" if account_name else ""
         txn = record(locked, Transaction.Kind.CASHOUT, amount,
                      note=f"{method}{masked}{holder} – Peso withdrawal",

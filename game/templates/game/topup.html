@@ -56,8 +56,8 @@
       <div class="mt-7">
         <label class="label" for="topup-account">Mobile number or account</label>
         <input class="field num" id="topup-account" name="account" type="text"
-               inputmode="numeric" autocomplete="tel" maxlength="24"
-               placeholder="09XX XXX XXXX">
+               inputmode="numeric" autocomplete="tel" maxlength="24" minlength="4"
+               placeholder="09XX XXX XXXX" required>
         <p class="mt-1.5 text-xs text-mist-faint">
           The account you are paying from. Only the last four digits appear on the ledger.
         </p>
@@ -178,6 +178,16 @@
         custom.setCustomValidity("Enter an amount from " + min.toLocaleString() + " to " + max.toLocaleString() + " SS.");
         custom.reportValidity();
         custom.setCustomValidity("");
+        return;
+      }
+
+      var accountInput = form.querySelector("#topup-account");
+      var accountDigits = (accountInput.value || "").replace(/\D/g, "");
+      if (accountDigits.length < 4) {
+        event.preventDefault();
+        accountInput.setCustomValidity("Enter the mobile number or bank account you are paying from.");
+        accountInput.reportValidity();
+        accountInput.setCustomValidity("");
         return;
       }
 
