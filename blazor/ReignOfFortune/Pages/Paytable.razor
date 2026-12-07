@@ -1,0 +1,110 @@
+@page "/paytable"
+@inject MusicService Music
+
+<PageTitle>Paytable · Reign of Fortune</PageTitle>
+
+<div class="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-12">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Odds</p>
+    <h1 class="title-display mt-3 text-3xl leading-tight text-mist sm:text-4xl">Paytable</h1>
+    <p class="mt-3 max-w-[70ch] text-sm leading-relaxed text-mist-dim">
+        Every payout is a multiple of the stake. Match eight or more of the same symbol
+        anywhere on the 6&times;5 grid.
+    </p>
+
+    <nav class="text-tabs mt-7" aria-label="Paytable table">
+        @foreach (var m in ReignOfFortune.Models.Modes.All)
+        {
+            <a href="paytable?mode=@m.Slug"
+               class="text-tab @(m.Slug == CurrentMode.Slug ? "is-active" : "")">@m.Name</a>
+        }
+    </nav>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+        <div class="flex flex-col gap-6">
+            <section class="panel frame-tile overflow-hidden p-5 sm:p-6">
+                <div class="flex items-baseline justify-between gap-4">
+                    <h2 class="title-display text-lg text-mist">Symbol payouts</h2>
+                    <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">&times;stake</span>
+                </div>
+                <p class="mt-1 text-xs text-mist-faint">
+                    Match 8 or more identical symbols anywhere on the 6&times;5 grid. Hover an icon
+                    for its name.
+                </p>
+                <div class="mt-4">
+                    <PaytableGrid Mode="CurrentMode" ShowNames="true" />
+                </div>
+            </section>
+
+            <section class="panel frame-tile overflow-hidden p-5 sm:p-6">
+                <div class="flex items-baseline justify-between gap-4">
+                    <h2 class="title-display text-lg text-mist">Special symbols</h2>
+                    <span class="text-[11px] uppercase tracking-[0.16em] text-violet">Bonus triggers</span>
+                </div>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    @foreach (var sym in Symbols.Scatters)
+                    {
+                        <div class="flex items-start gap-3 rounded-xl border border-violet/30 bg-violet/8 p-4">
+                            <img src="@sym.IconUrl" alt="" class="h-12 w-12 shrink-0 object-contain" />
+                            <div class="min-w-0">
+                                <p class="font-semibold text-violet">@sym.Name</p>
+                                <p class="mt-1 text-xs leading-snug text-mist-faint">@sym.Note</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="mt-4 rounded-xl border border-line bg-ink-2/60 p-4">
+                    <p class="text-sm font-semibold text-mist">@Symbols.ScatterMin+ scatters anywhere</p>
+                    <p class="mt-2 text-xs leading-snug text-mist-faint">
+                        10 free spins (4 scatters) · 15 (5) · 20 (6) · 25 (7+). They play at the
+                        stake that triggered them — no extra stake is taken — and run
+                        automatically with a free-spin counter. Every win is paid into your
+                        wallet.
+                        The multiplier grows by +1 on every cascade, up to &times;5, and the Flying
+                        Sword turns wild for the whole bonus.
+                    </p>
+                </div>
+            </section>
+        </div>
+
+        <div class="flex flex-col gap-6">
+            <section class="panel frame-tile p-5 sm:p-6">
+                <h2 class="title-display text-base text-mist">How scatter-pay works</h2>
+                <div class="mt-4 space-y-3">
+                    <div class="flex items-start gap-3 rounded-lg border border-line/60 bg-ink-3/60 p-3">
+                        <span class="shrink-0 rounded-full border border-jade/40 bg-jade/10 px-2 py-0.5 text-[11px] font-semibold text-jade">8–9</span>
+                        <p class="text-xs leading-snug text-mist-faint">Any 8 or 9 of the same symbol anywhere &rarr; pays the first tier multiplier.</p>
+                    </div>
+                    <div class="flex items-start gap-3 rounded-lg border border-line/60 bg-ink-3/60 p-3">
+                        <span class="shrink-0 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] font-semibold text-gold">10–11</span>
+                        <p class="text-xs leading-snug text-mist-faint">Ten or eleven &rarr; second-tier multiplier. Winning cells are removed; fresh symbols drop in.</p>
+                    </div>
+                    <div class="flex items-start gap-3 rounded-lg border border-line/60 bg-ink-3/60 p-3">
+                        <span class="shrink-0 rounded-full border border-ember/40 bg-ember/10 px-2 py-0.5 text-[11px] font-semibold text-ember">12+</span>
+                        <p class="text-xs leading-snug text-mist-faint">Twelve or more &rarr; top-tier multiplier. Multiple symbols can win at once.</p>
+                    </div>
+                    <div class="flex items-start gap-3 rounded-lg border border-line/60 bg-ink-3/60 p-3">
+                        <span class="shrink-0 rounded-full border border-mist-faint/40 bg-ink-4 px-2 py-0.5 text-[11px] font-semibold text-mist-faint">Cascade</span>
+                        <p class="text-xs leading-snug text-mist-faint">After each win, removed cells collapse, new symbols fall in, and the grid is scored again.</p>
+                    </div>
+                </div>
+            </section>
+
+            <div class="flex gap-3">
+                <NavLink href="play" class="btn btn-ghost flex-1 py-3 text-center text-sm">Tables</NavLink>
+                <NavLink href="@($"play/{CurrentMode.Slug}")" class="btn btn-gold flex-1 py-3 text-center text-sm">Play @CurrentMode.Name</NavLink>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "mode")]
+    public string? ModeSlug { get; set; }
+
+    private Mode CurrentMode => ReignOfFortune.Models.Modes.Get(ModeSlug ?? "") ?? ReignOfFortune.Models.Modes.Default;
+
+    protected override void OnInitialized()
+    {
+        Music.Set("game/audio/landing_page.mp3", "Paytable");
+    }
+}

@@ -1,0 +1,356 @@
+@page "/settings"
+@inject SessionState Session
+@inject SupabaseClient Api
+@inject GameService Game
+@inject MusicService Music
+@inject AudioInterop Audio
+@inject NavigationManager Nav
+@inject ToastService Toasts
+@implements IDisposable
+
+<PageTitle>Settings · Reign of Fortune</PageTitle>
+
+@if (Session.Profile is null)
+{
+    <div class="mx-auto max-w-[900px] px-4 py-16 text-center">
+        <p class="text-sm text-mist-dim">Sign in to manage your settings.</p>
+    </div>
+}
+else
+{
+    <div class="mx-auto max-w-[1100px] px-3 py-6 sm:px-6 sm:py-10">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Preferences</p>
+        <h1 class="title-display mt-2 text-3xl leading-tight text-mist sm:text-4xl">Settings</h1>
+        <p class="mt-2 max-w-[65ch] text-sm leading-relaxed text-mist-dim">
+            Manage your cultivator, the sound of the hall, and the account behind the wallet.
+        </p>
+
+        <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,330px)]">
+            <div class="flex min-w-0 flex-col gap-5">
+                <section class="panel frame-tile p-5 sm:p-6">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <h2 class="title-display text-xl text-mist">Cultivator</h2>
+                        <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Profile</span>
+                    </div>
+                    <form class="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+                          @onsubmit="SaveNameAsync" @onsubmit:preventDefault>
+                        <div class="min-w-0">
+                            <label class="label" for="settings-name">Display name</label>
+                            <input class="field" type="text" id="settings-name"
+                                   minlength="2" maxlength="60" autocomplete="name" required
+                                   @bind="displayName" />
+                        </div>
+                        <div class="min-w-0">
+                            <label class="label" for="settings-email">Email</label>
+                            <input class="field opacity-70" type="email" id="settings-email"
+                                   value="@Session.User?.Email" readonly />
+                            <p class="mt-1 text-[11px] text-mist-faint">Sign-in address.</p>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" disabled="@savingName" class="btn btn-ghost px-5 py-2.5 text-sm">
+                                @(savingName ? "Saving…" : "Save name")
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="panel frame-tile p-5 sm:p-6">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <h2 class="title-display text-xl text-mist">Sound</h2>
+                        <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Music &amp; effects</span>
+                    </div>
+                    <p class="mt-2 text-sm leading-relaxed text-mist-dim">
+                        Music and effects have separate volume and mute controls. Lowering the
+                        loop no longer hides the reels.
+                    </p>
+
+                    <div class="mt-5 space-y-5">
+                        <div class="rounded-xl border border-line/70 bg-ink-2/60 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-sm font-semibold text-mist">Background music</p>
+                                    <p class="mt-0.5 text-[11px] text-mist-faint">Loops per screen; resumes where it stopped.</p>
+                                </div>
+                                <button type="button"
+                                        class="btn btn-ghost min-w-[5.5rem] px-3 py-1.5 text-xs @(audioPrefs.MusicMuted ? "is-muted" : "")"
+                                        aria-pressed="@audioPrefs.MusicMuted"
+                                        @onclick="ToggleMusicAsync">
+                                    @(audioPrefs.MusicMuted ? "Muted" : "On")
+                                </button>
+                            </div>
+                            <div class="mt-3 flex items-center gap-3">
+                                <input type="range" min="0" max="100" step="1"
+                                       value="@MusicPercent"
+                                       class="w-full accent-gold"
+                                       aria-label="Background music volume"
+                                       @oninput="OnMusicVolumeInput" />
+                                <output class="num w-12 shrink-0 text-right text-sm text-mist-dim">@MusicPercent%</output>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border border-line/70 bg-ink-2/60 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-sm font-semibold text-mist">Sound effects</p>
+                                    <p class="mt-0.5 text-[11px] text-mist-faint">Reels, wins, thunder and button cues.</p>
+                                </div>
+                                <button type="button"
+                                        class="btn btn-ghost min-w-[5.5rem] px-3 py-1.5 text-xs @(audioPrefs.SfxMuted ? "is-muted" : "")"
+                                        aria-pressed="@audioPrefs.SfxMuted"
+                                        @onclick="ToggleSfxAsync">
+                                    @(audioPrefs.SfxMuted ? "Muted" : "On")
+                                </button>
+                            </div>
+                            <div class="mt-3 flex items-center gap-3">
+                                <input type="range" min="0" max="100" step="1"
+                                       value="@SfxPercent"
+                                       class="w-full accent-gold"
+                                       aria-label="Sound effect volume"
+                                       @oninput="OnSfxVolumeInput" />
+                                <output class="num w-12 shrink-0 text-right text-sm text-mist-dim">@SfxPercent%</output>
+                            </div>
+                            <button type="button" class="btn btn-ghost mt-3 px-4 py-2 text-xs"
+                                    @onclick="PreviewSfxAsync">
+                                Test sound
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel frame-tile p-5 sm:p-6">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <h2 class="title-display text-xl text-mist">Security</h2>
+                        <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">Password</span>
+                    </div>
+
+                    <form class="mt-4 grid gap-4" @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label class="label" for="new-password">New password</label>
+                                <input class="field" type="password" id="new-password"
+                                       minlength="8" autocomplete="new-password" required
+                                       @bind="newPassword" />
+                            </div>
+                            <div>
+                                <label class="label" for="confirm-password">Confirm new password</label>
+                                <input class="field" type="password" id="confirm-password"
+                                       minlength="8" autocomplete="new-password" required
+                                       @bind="confirmPassword" />
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button type="submit" disabled="@savingPassword" class="btn btn-ghost px-5 py-2.5 text-sm">
+                                @(savingPassword ? "Updating…" : "Change password")
+                            </button>
+                            <span class="text-[11px] text-mist-faint">At least 8 characters.</span>
+                        </div>
+                    </form>
+                </section>
+            </div>
+
+            <aside class="flex min-w-0 flex-col gap-5">
+                <section class="panel frame-tile p-5 sm:p-6">
+                    <h2 class="title-display text-lg text-mist">Account</h2>
+                    <dl class="mt-4 space-y-3 text-sm">
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-mist-faint">Wallet</dt>
+                            <dd class="num font-semibold text-gold-lt" title="@Format.Exact(Session.Profile.SpiritStones)">
+                                @Format.Compact(Session.Profile.SpiritStones) SS
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-mist-faint">Member since</dt>
+                            <dd class="text-mist-dim">@Session.Profile.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-mist-faint">Terms accepted</dt>
+                            <dd class="text-mist-dim">
+                                @(Session.Profile.TermsAcceptedAt.HasValue
+                                    ? Session.Profile.TermsAcceptedAt.Value.ToLocalTime().ToString("MMM d, yyyy")
+                                    : "Not yet")
+                            </dd>
+                        </div>
+                    </dl>
+                    <div class="mt-5 grid gap-2">
+                        <NavLink href="ring" class="btn btn-ghost py-2.5 text-center text-sm">Open the wallet</NavLink>
+                        <NavLink href="paytable" class="btn btn-ghost py-2.5 text-center text-sm">Read the paytable</NavLink>
+                        <button type="button" class="btn btn-ghost w-full py-2.5 text-sm" @onclick="SignOutAsync">Sign out</button>
+                    </div>
+                </section>
+
+                <section class="panel frame-tile border-ember/40 p-5 sm:p-6">
+                    <h2 class="title-display text-lg text-ember">Delete account</h2>
+                    <p class="mt-2 text-sm leading-relaxed text-mist-dim">
+                        This permanently erases the cultivator, Spirit Stones, ledger and round
+                        history. Pending withdrawals are cancelled and cannot be recovered.
+                    </p>
+                    <details class="mt-4 rounded-xl border border-ember/30 bg-ink-2/60 p-4">
+                        <summary class="cursor-pointer text-sm font-semibold text-ember">Show deletion form</summary>
+                        <form class="mt-4 grid gap-3" @onsubmit="DeleteAccountAsync" @onsubmit:preventDefault>
+                            <div>
+                                <label class="label" for="delete-confirm">Type DELETE</label>
+                                <input class="field" type="text" id="delete-confirm"
+                                       autocomplete="off" placeholder="DELETE" required
+                                       @bind="deleteConfirm" />
+                            </div>
+                            <button type="submit" disabled="@deleting"
+                                    class="btn w-full border border-ember/60 bg-ember/10 py-2.5 text-sm text-ember hover:bg-ember/20">
+                                @(deleting ? "Deleting…" : "Permanently delete")
+                            </button>
+                        </form>
+                    </details>
+                </section>
+            </aside>
+        </div>
+    </div>
+}
+
+@code {
+    private string displayName = "";
+    private string newPassword = "";
+    private string confirmPassword = "";
+    private string deleteConfirm = "";
+
+    private AudioPrefs audioPrefs = new();
+    private bool savingName;
+    private bool savingPassword;
+    private bool deleting;
+
+    private int MusicPercent => (int)Math.Round(audioPrefs.MusicVolume * 100);
+    private int SfxPercent => (int)Math.Round(audioPrefs.SfxVolume * 100);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Music.Set("game/audio/landing_page.mp3", "Settings");
+        Session.Changed += HandleChanged;
+
+        if (!Session.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        displayName = Session.Profile?.Name ?? "";
+        audioPrefs = await Audio.GetPrefsAsync();
+    }
+
+    private async Task SaveNameAsync()
+    {
+        savingName = true;
+        try
+        {
+            await Game.UpdateNameAsync(displayName);
+            Toasts.Success("Cultivator name updated.");
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            savingName = false;
+        }
+    }
+
+    private async Task OnMusicVolumeInput(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), out var pct))
+        {
+            audioPrefs.MusicVolume = Math.Clamp(pct / 100.0, 0.0, 1.0);
+            await Audio.SetMusicVolumeAsync(audioPrefs.MusicVolume);
+        }
+    }
+
+    private async Task OnSfxVolumeInput(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), out var pct))
+        {
+            audioPrefs.SfxVolume = Math.Clamp(pct / 100.0, 0.0, 1.0);
+            await Audio.SetSfxVolumeAsync(audioPrefs.SfxVolume);
+        }
+    }
+
+    private async Task ToggleMusicAsync()
+    {
+        await Audio.ToggleMusicAsync();
+        audioPrefs = await Audio.GetPrefsAsync();
+    }
+
+    private async Task ToggleSfxAsync()
+    {
+        await Audio.ToggleSfxAsync();
+        audioPrefs = await Audio.GetPrefsAsync();
+    }
+
+    private async Task PreviewSfxAsync() => await Audio.PreviewSfxAsync();
+
+    private async Task ChangePasswordAsync()
+    {
+        if (newPassword.Length < 8)
+        {
+            Toasts.Error("Use a password of at least eight characters.");
+            return;
+        }
+        if (newPassword != confirmPassword)
+        {
+            Toasts.Error("The two new passwords do not match.");
+            return;
+        }
+
+        savingPassword = true;
+        try
+        {
+            await Api.UpdatePasswordAsync(newPassword);
+            newPassword = "";
+            confirmPassword = "";
+            Toasts.Success("Password updated.");
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            savingPassword = false;
+        }
+    }
+
+    private async Task DeleteAccountAsync()
+    {
+        if (!string.Equals(deleteConfirm.Trim(), "DELETE", StringComparison.Ordinal))
+        {
+            Toasts.Error("Type DELETE to confirm account deletion.");
+            return;
+        }
+
+        deleting = true;
+        try
+        {
+            await Api.DeleteAccountAsync();
+            await Session.SignOutAsync();
+            Toasts.Success("Account erased.");
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+        Nav.NavigateTo("/");
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= HandleChanged;
+    }
+}

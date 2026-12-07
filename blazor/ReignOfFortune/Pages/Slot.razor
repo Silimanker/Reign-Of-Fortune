@@ -1,0 +1,1005 @@
+@page "/play/{Slug}"
+@inject SessionState Session
+@inject SupabaseClient Api
+@inject GameService Game
+@inject MusicService Music
+@inject AudioInterop Audio
+@inject NavigationManager Nav
+@inject ToastService Toasts
+@implements IDisposable
+
+<PageTitle>@(CurrentMode?.Name ?? "Trial") · Reign of Fortune</PageTitle>
+
+@if (CurrentMode is null)
+{
+    <div class="mx-auto max-w-[900px] px-4 py-16 text-center">
+        <p class="text-sm text-mist-dim">That trial does not exist on the mountain.</p>
+        <NavLink href="play" class="btn btn-gold mt-4 px-5 py-2.5 text-sm">Choose a table</NavLink>
+    </div>
+}
+else if (Session.Profile is null)
+{
+    <div class="mx-auto max-w-[900px] px-4 py-16 text-center">
+        <p class="text-sm text-mist-dim">Sign in to enter @CurrentMode.Name.</p>
+    </div>
+}
+else
+{
+    <div class="mode-stage" style="--mode-art:url('@CurrentMode.Art')">
+        <div class="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-7">
+
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+                <div class="flex items-center gap-3">
+                    <NavLink href="play" class="btn btn-ghost px-3.5 py-2 text-xs">&larr; Trials</NavLink>
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist-faint">
+                            @CurrentMode.Sect &middot; @CurrentMode.Risk
+                        </p>
+                        <h1 class="title-display mt-1 text-xl leading-none text-mist sm:text-2xl">@CurrentMode.Name</h1>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="chip">6&times;5 Grid</span>
+                    <span class="chip">Scatter-Pay</span>
+                    <span class="chip chip-gold">@CurrentMode.MinStake.ToString("N0")–@CurrentMode.MaxStake.ToString("N0") SS</span>
+                    <NavLink href="@($"paytable?mode={CurrentMode.Slug}")"
+                             class="chip hover:border-gold/60 hover:text-gold-lt">Odds</NavLink>
+                </div>
+            </div>
+
+            <div class="mt-5 grid gap-5 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,340px)] min-[960px]:items-start min-[1180px]:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+
+                <div class="contents min-[960px]:col-start-1 min-[960px]:row-start-1 min-[960px]:flex min-[960px]:flex-col min-[960px]:gap-4">
+
+                    <section class="panel frame-tile order-1 overflow-hidden p-4 sm:p-5">
+                        @if (bonusVisible)
+                        {
+                            <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet/50 bg-violet/10 px-4 py-2.5"
+                                 role="status" aria-live="polite">
+                                <div class="flex items-center gap-2">
+                                    <span class="h-2 w-2 animate-pulse rounded-full bg-violet shadow-[0_0_8px_rgba(157,123,240,.9)]"></span>
+                                    <p class="text-sm font-semibold text-violet">Heavenly Tribulation</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                    <span class="text-xs text-mist-faint">
+                                        Free spins left <span class="num font-semibold text-violet">@bonusSpinsLeft</span>
+                                    </span>
+                                    <span class="text-xs text-mist-faint">
+                                        Mult <span class="num font-semibold text-violet">@Format.Multiplier(bonusMult)</span>
+                                    </span>
+                                    <span class="text-xs text-mist-faint">
+                                        Bonus <span class="num font-semibold text-gold-lt">@Format.Money(bonusWin) SS</span>
+                                    </span>
+                                    @if (featureRunning)
+                                    {
+                                        <button type="button"
+                                                class="rounded-full border border-violet/50 px-3 py-1 text-[10px] uppercase tracking-[0.14em] text-violet hover:bg-violet/15"
+                                                @onclick="SkipFeature">
+                                            Skip
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        <div class="grid grid-cols-6 gap-1.5 sm:gap-2" aria-label="6 by 5 slot grid" role="grid">
+                            @for (var i = 0; i < gridCells.Length; i++)
+                            {
+                                var cell = gridCells[i];
+                                var sym = Symbols.Get(cell.Key);
+                                <div class="slot-cell aspect-square flex items-center justify-center relative overflow-hidden @cell.StateClass"
+                                     style="@cell.Style"
+                                     role="gridcell"
+                                     aria-label="@(sym?.Name ?? cell.Key)">
+                                    <div class="flex h-full w-full flex-col items-center justify-center p-0.5">
+                                        @if (sym is not null && !string.IsNullOrEmpty(sym.Icon))
+                                        {
+                                            <img src="@sym.IconUrl" alt="@sym.Name"
+                                                 class="w-full max-w-[94%] object-contain drop-shadow-sm" />
+                                        }
+                                        else if (sym is not null)
+                                        {
+                                            <span class="font-display text-lg font-bold" style="color:@sym.Color">@sym.Glyph</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        @if (eventMessages.Count > 0)
+                        {
+                            <div class="mt-4 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3"
+                                 role="status" aria-live="polite">
+                                <div class="flex items-start gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-lt">@eventTitle</p>
+                                        <ul class="mt-1 space-y-1 text-sm leading-snug text-mist">
+                                            @foreach (var msg in eventMessages)
+                                            {
+                                                <li>@msg</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        @if (lastResult is not null && !spinning)
+                        {
+                            @if (lastResult.Win && !popupVisible)
+                            {
+                                <div class="result-pop mt-4 overflow-hidden rounded-xl border border-jade/50 bg-jade/10 px-4 py-3">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <div>
+                                            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-jade/80">
+                                                @(lastResult.Cascades > 1 ? $"Cascade Win ×{lastResult.Cascades}" : lastResult.Feature is not null ? "Bonus Win" : "Win")
+                                            </p>
+                                            <p class="title-display text-lg text-jade">+@Format.Money(lastResult.Payout) SS</p>
+                                        </div>
+                                        <div class="text-right">
+                                            @if (lastResult.Cascades > 1)
+                                            {
+                                                <p class="text-[11px] uppercase tracking-[0.18em] text-mist-faint">@lastResult.Cascades cascades</p>
+                                            }
+                                            <p class="text-xs text-mist-faint">@lastResult.Message</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            else if (!lastResult.Win)
+                            {
+                                <div class="result-pop mt-4 overflow-hidden rounded-xl border border-line bg-ink-2/60 px-4 py-3">
+                                    <p class="text-sm text-mist-dim">@lastResult.Message</p>
+                                </div>
+                            }
+                        }
+                    </section>
+
+                    <section class="panel frame-tile order-3 border-dashed border-gold/40 p-4 sm:p-5">
+                        <div class="flex flex-wrap items-end justify-between gap-3">
+                            <div>
+                                <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">Beta &middot; Outcome tester</p>
+                                <p class="mt-1 max-w-prose text-xs leading-snug text-mist-faint">
+                                    Force a grid holding a chosen number of one symbol, then play it through the
+                                    normal cascade and bonus rules. Test spins are tagged in the ledger.
+                                </p>
+                            </div>
+                            <label class="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-mist-faint">
+                                Copies
+                                <select class="field num w-24 py-1.5 text-sm" @bind="betaCount">
+                                    @foreach (var c in BetaCounts)
+                                    {
+                                        <option value="@c">@c</option>
+                                    }
+                                </select>
+                            </label>
+                        </div>
+                        <div class="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7">
+                            @foreach (var sym in Symbols.All)
+                            {
+                                <button type="button"
+                                        disabled="@spinning"
+                                        title="Force @sym.Name"
+                                        @onclick="() => ForceSpinAsync(sym)"
+                                        class="group flex flex-col items-center gap-1 rounded-lg border border-line/70 bg-ink-3/60 px-1.5 py-2 text-center transition hover:border-gold/60 hover:bg-gold/10 disabled:opacity-40">
+                                    @if (!string.IsNullOrEmpty(sym.Icon))
+                                    {
+                                        <img src="@sym.IconUrl" alt="" class="h-9 w-9 object-contain" />
+                                    }
+                                    else
+                                    {
+                                        <span class="flex h-9 w-9 items-center justify-center text-base font-bold"
+                                              style="color:@sym.Color">@sym.Glyph</span>
+                                    }
+                                    <span class="w-full truncate text-[10px] leading-tight text-mist-faint group-hover:text-mist">@sym.Name</span>
+                                </button>
+                            }
+                        </div>
+                        <p class="mt-2 text-[11px] leading-snug text-mist-faint" aria-live="polite">@betaStatus</p>
+                    </section>
+
+                    <section class="panel frame-tile order-4 grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
+                        <div>
+                            <div class="flex items-baseline justify-between gap-2">
+                                <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist-faint">Heaven's Favor</p>
+                                <span class="num text-xs text-mist-dim">@Session.Profile.FortuneFavor%</span>
+                            </div>
+                            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-ink-4">
+                                <div class="h-full rounded-full bg-gradient-to-r from-gold-dk to-gold-lt transition-all duration-500"
+                                     style="width:@(Math.Min(100, Session.Profile.FortuneFavor))%"></div>
+                            </div>
+                            <p class="mt-2 text-xs leading-snug text-mist-faint">Fills on losses. A full meter boosts your next win +25%.</p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist-faint">Scatter seals</p>
+                            <div class="mt-2 flex gap-2">
+                                @for (var pip = 0; pip < 4; pip++)
+                                {
+                                    var active = pip < activePips;
+                                    <div class="h-5 w-5 rounded-full border-2 transition-all duration-300"
+                                         style="border-color:@(active ? "#9d7bf0" : "var(--line)");background:@(active ? "rgba(157,123,240,.35)" : "var(--ink-4)");box-shadow:@(active ? "0 0 8px rgba(157,123,240,.6)" : "none")"></div>
+                                }
+                            </div>
+                            <p class="mt-2 text-xs leading-snug text-mist-faint">4+ Yin-Yang / Lightning seals open the Heavenly Tribulation.</p>
+                        </div>
+                    </section>
+
+                    <section class="panel frame-tile order-5 p-4 sm:p-5">
+                        <div class="flex items-baseline justify-between gap-3">
+                            <h2 class="title-display text-sm text-mist">Recent spins</h2>
+                            <span class="text-[11px] uppercase tracking-[0.18em] text-mist-faint">Newest first</span>
+                        </div>
+                        <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+                            @if (recentRounds.Count == 0)
+                            {
+                                <li class="col-span-full rounded-lg border border-dashed border-line px-4 py-6 text-center text-sm text-mist-faint">
+                                    The grid has not turned yet.
+                                </li>
+                            }
+                            else
+                            {
+                                @foreach (var r in recentRounds)
+                                {
+                                    <li class="flex items-center gap-3 rounded-lg border border-line/70 bg-ink-2/70 px-3 py-2">
+                                        <img src="game/slot_machine_icons/dao_emblem.png" alt="" class="h-7 w-7 object-contain" />
+                                        <span class="min-w-0 flex-1 truncate text-sm text-mist">@r.ModeName</span>
+                                        <span class="num text-xs @(r.IsWin ? "text-jade" : "text-mist-faint")">
+                                            @(r.IsWin ? "+" + Format.Compact(r.Payout) : "−" + Format.Compact(r.Stake))
+                                        </span>
+                                    </li>
+                                }
+                            }
+                        </ul>
+                    </section>
+                </div>
+
+                <div class="panel frame-tile order-2 flex flex-col p-4 sm:p-5 min-[960px]:col-start-2 min-[960px]:row-start-1">
+                    <div class="order-6 mb-5 mt-5 min-[960px]:mt-6">
+                        <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-mist-faint">Paytable (&times;stake)</p>
+                        <div class="mt-2">
+                            <PaytableGrid Mode="CurrentMode" ShowNames="false" />
+                        </div>
+                        <p class="mt-2 text-[10px] text-mist-faint">Matching symbols: 8–9 / 10–11 / 12+</p>
+                    </div>
+
+                    <div class="rule pt-5">
+                        <div class="flex items-baseline justify-between gap-3">
+                            <label class="label !mb-0" for="stakeInput">Stake per spin</label>
+                            <span class="text-[11px] uppercase tracking-[0.16em] text-mist-faint">
+                                Wallet <span class="num text-mist-dim" title="@Format.Exact(Session.Profile.SpiritStones)">@Format.Compact(Session.Profile.SpiritStones)</span> SS
+                            </span>
+                        </div>
+                        <input class="field num mt-2 text-base" type="number" id="stakeInput"
+                               min="@CurrentMode.MinStake" max="@CurrentMode.MaxStake" step="1"
+                               inputmode="numeric" disabled="@(spinning || autoActive)"
+                               @bind="stake" @bind:event="oninput" />
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            @foreach (var step in StakeSteps)
+                            {
+                                <button type="button"
+                                        disabled="@(spinning || autoActive)"
+                                        class="chip hover:border-gold/60 hover:text-gold-lt"
+                                        @onclick="() => stake = step.Value">
+                                    @step.Label
+                                </button>
+                            }
+                        </div>
+                        <p class="mt-2 text-[11px] text-mist-faint">
+                            Table takes @CurrentMode.MinStake.ToString("N0") to @CurrentMode.MaxStake.ToString("N0") SS.
+                        </p>
+                    </div>
+
+                    <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-ink-2/70 px-4 py-3">
+                        <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist-faint">Phoenix top tier</span>
+                        <span class="num text-lg font-semibold text-gold-lt">@Format.Money(stake * 500m) SS</span>
+                    </div>
+
+                    <button type="button"
+                            disabled="@(spinning || autoActive)"
+                            @onclick="() => DoSpinAsync()"
+                            class="btn btn-gold mt-4 w-full py-4 text-[15px] uppercase tracking-[0.16em]">
+                        @(spinning ? "Invoking…" : "Invoke the Grid")
+                    </button>
+
+                    <p class="mt-3 text-center text-[11px] leading-snug text-mist-faint">
+                        8+ matching symbols anywhere on the 6&times;5 grid pay out.
+                    </p>
+
+                    <div class="mt-4 rounded-xl border border-line bg-ink-2/70 p-3">
+                        <div class="flex items-end gap-2">
+                            <label class="min-w-0 flex-1">
+                                <span class="label">Auto-roll limit</span>
+                                <select class="field num py-2" disabled="@(autoActive || spinning)" @bind="autoLimit">
+                                    <option value="10">10 spins</option>
+                                    <option value="25">25 spins</option>
+                                    <option value="50">50 spins</option>
+                                </select>
+                            </label>
+                            <button type="button"
+                                    class="btn btn-ghost min-h-10 px-4 text-xs"
+                                    aria-pressed="@autoActive"
+                                    disabled="@(spinning && !autoActive)"
+                                    @onclick="ToggleAutoRoll">
+                                @(autoActive ? $"Stop auto ({autoRemaining} left)" : "Start auto")
+                            </button>
+                        </div>
+                        <p class="mt-2 text-[11px] leading-snug text-mist-faint" aria-live="polite">@autoStatus</p>
+                    </div>
+
+                    <div class="rule mt-5 pt-5">
+                        <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-mist-faint">Special symbols</p>
+                        <div class="mt-3 space-y-2.5">
+                            @foreach (var sym in Symbols.Scatters)
+                            {
+                                <div class="flex items-center gap-3">
+                                    <img src="@sym.IconUrl" alt="" class="h-10 w-10 shrink-0 object-contain" />
+                                    <div>
+                                        <p class="text-sm font-medium text-violet">@sym.Name</p>
+                                        <p class="text-[11px] leading-snug text-mist-faint">@sym.Note</p>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <p class="mt-3 text-[11px] leading-snug text-mist-faint">
+                            @Symbols.ScatterMin+ of either = <strong class="text-violet">Heavenly Tribulation</strong>:
+                            10–25 free spins at the stake that triggered them (no extra debit),
+                            an accumulating multiplier, and the Flying Sword turns wild.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="win-popup @(popupVisible ? "is-visible" : "") @(popupSymbol is not null ? $"has-icon win-popup--{popupSymbol.Key}" : "")"
+         role="status" aria-live="polite" aria-atomic="true">
+        <div class="win-popup-card">
+            <span class="win-popup-seal" aria-hidden="true">財</span>
+            <span class="win-popup-icon" aria-hidden="true">
+                @if (popupSymbol is not null && !string.IsNullOrEmpty(popupSymbol.Icon))
+                {
+                    <img src="@popupSymbol.IconUrl" alt="" />
+                }
+            </span>
+            <div class="min-w-0">
+                <p class="win-popup-label">@popupLabel</p>
+                <p class="win-popup-amount">+@Format.Money(popupAmount) SS</p>
+            </div>
+            <p class="win-popup-meta">@popupMeta</p>
+        </div>
+    </div>
+
+    <div class="tribulation-overlay @(featureOverlayOpen ? "is-open" : "")"
+         role="dialog" aria-modal="true" aria-labelledby="featureOverlayTitle">
+        <div class="tribulation-flash" aria-hidden="true"></div>
+        <div class="tribulation-bolts" aria-hidden="true">
+            <span class="tribulation-bolt tribulation-bolt--a"></span>
+            <span class="tribulation-bolt tribulation-bolt--b"></span>
+            <span class="tribulation-bolt tribulation-bolt--c"></span>
+        </div>
+        <div class="tribulation-card">
+            <p class="tribulation-kicker">The storm subsides</p>
+            <img src="game/slot_machine_icons/heavenly_tribulation.png" alt="" class="tribulation-seal" />
+            <h2 id="featureOverlayTitle" class="tribulation-title">Heavenly <span>Tribulation</span></h2>
+            <p class="tribulation-line">@featureOverlayText</p>
+            <dl class="tribulation-stats">
+                <div>
+                    <dt>Free spins</dt>
+                    <dd>@featurePlayed</dd>
+                </div>
+                <div>
+                    <dt>Best mult</dt>
+                    <dd>@Format.Multiplier(featureBestMult)</dd>
+                </div>
+                <div>
+                    <dt>Bonus win</dt>
+                    <dd>+@Format.Money(featureTotal) SS</dd>
+                </div>
+            </dl>
+            <button type="button" class="tribulation-button" @onclick="() => featureOverlayOpen = false">
+                Return to the grid
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    private static readonly int[] BetaCounts = { 4, 5, 6, 8, 10, 12, 15, 20, 30 };
+    private static readonly IReadOnlyDictionary<string, int> PopupTiers = new Dictionary<string, int>
+    {
+        ["demon_core"] = 1,
+        ["talisman"] = 2,
+        ["immortal_pill"] = 3,
+        ["flying_sword"] = 4,
+        ["phoenix_feather"] = 5,
+    };
+
+    private sealed class GridCell
+    {
+        public string Key { get; set; } = "royal_j";
+        public string StateClass { get; set; } = "slot-idle";
+        public string Style { get; set; } = "";
+    }
+
+    private sealed record StakeStep(string Label, decimal Value);
+
+    private Mode? CurrentMode => ReignOfFortune.Models.Modes.Get(Slug);
+
+    private readonly GridCell[] gridCells = Enumerable.Range(0, Symbols.Cells).Select(_ => new GridCell()).ToArray();
+    private readonly Random uiRng = new();
+    private List<RoundRecord> recentRounds = new();
+
+    private decimal stake;
+    private bool spinning;
+    private int activePips;
+    private SpinResult? lastResult;
+
+    private bool bonusVisible;
+    private bool featureRunning;
+    private int bonusSpinsLeft;
+    private double bonusMult = 1.0;
+    private decimal bonusWin;
+    private CancellationTokenSource? featureCts;
+
+    private bool featureOverlayOpen;
+    private string featureOverlayText = "";
+    private int featurePlayed;
+    private double featureBestMult = 1.0;
+    private decimal featureTotal;
+
+    private bool popupVisible;
+    private SymbolDef? popupSymbol;
+    private string popupLabel = "Win";
+    private decimal popupAmount;
+    private string popupMeta = "";
+    private CancellationTokenSource? popupCts;
+
+    private string eventTitle = "";
+    private List<string> eventMessages = new();
+
+    private int betaCount = 8;
+    private string betaStatus = "Pick a symbol to force its outcome. Auto-roll turns off for test spins.";
+
+    private int autoLimit = 10;
+    private bool autoActive;
+    private int autoRemaining;
+    private string autoStatus = "Auto-roll plays through a Heavenly Tribulation and only stops at its limit, when the wallet cannot cover the stake, or when you stop it.";
+
+    private string? loadedSlug;
+
+    private IEnumerable<StakeStep> StakeSteps
+    {
+        get
+        {
+            if (CurrentMode is null) yield break;
+            var min = (decimal)CurrentMode.MinStake;
+            var max = (decimal)CurrentMode.MaxStake;
+            var raw = new (string Label, decimal Value)[]
+            {
+                ("Min", min),
+                ($"{min * 2:N0}", Math.Min(max, min * 2)),
+                ($"{min * 5:N0}", Math.Min(max, min * 5)),
+                ($"{min * 10:N0}", Math.Min(max, min * 10)),
+                ("Max", max),
+            };
+            var seen = new HashSet<decimal>();
+            foreach (var item in raw)
+            {
+                if (seen.Add(item.Value))
+                {
+                    yield return new StakeStep(item.Label, item.Value);
+                }
+            }
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Session.Changed -= HandleChanged;
+        Session.Changed += HandleChanged;
+
+        if (!Session.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        if (CurrentMode is null || loadedSlug == CurrentMode.Slug)
+        {
+            return;
+        }
+
+        loadedSlug = CurrentMode.Slug;
+        stake = CurrentMode.DefaultStake;
+        Music.Set(CurrentMode.Music, CurrentMode.Name);
+        SeedPreviewGrid();
+
+        try
+        {
+            recentRounds = await Api.GetRoundsAsync(CurrentMode.Slug, 8);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+    }
+
+    private void SeedPreviewGrid()
+    {
+        var keys = new List<string>(Symbols.Cells);
+        while (keys.Count < Symbols.Cells)
+        {
+            foreach (var sym in Symbols.All)
+            {
+                if (keys.Count < Symbols.Cells) keys.Add(sym.Key);
+            }
+        }
+        for (var i = keys.Count - 1; i > 0; i--)
+        {
+            var j = uiRng.Next(i + 1);
+            (keys[i], keys[j]) = (keys[j], keys[i]);
+        }
+        RenderGrid(keys);
+    }
+
+    private void RenderGrid(IReadOnlyList<string> keys)
+    {
+        for (var i = 0; i < Symbols.Cells && i < keys.Count; i++)
+        {
+            gridCells[i].Key = keys[i];
+        }
+        StateHasChanged();
+    }
+
+    private void ResetCells()
+    {
+        foreach (var cell in gridCells)
+        {
+            cell.StateClass = "slot-idle";
+            cell.Style = "";
+        }
+    }
+
+    private async Task ForceSpinAsync(SymbolDef sym)
+    {
+        if (spinning) return;
+        await Audio.InvokeAsync(sym.Key);
+        StopAutoRoll("Auto-roll stopped for a test spin.");
+        betaStatus = $"Forcing {betaCount} × {sym.Name}…";
+        await DoSpinAsync((sym.Key, betaCount));
+    }
+
+    private void ToggleAutoRoll()
+    {
+        if (autoActive)
+        {
+            StopAutoRoll("Auto-roll stopped. The current spin, if any, will finish.");
+        }
+        else if (!spinning)
+        {
+            autoRemaining = autoLimit;
+            autoActive = true;
+            autoStatus = $"Auto-roll active: {autoRemaining} spins remaining.";
+            _ = DoSpinAsync();
+        }
+    }
+
+    private void StopAutoRoll(string message)
+    {
+        var wasActive = autoActive;
+        autoActive = false;
+        autoRemaining = 0;
+        if (wasActive && !string.IsNullOrEmpty(message))
+        {
+            autoStatus = message;
+        }
+    }
+
+    private void SkipFeature()
+    {
+        featureCts?.Cancel();
+        autoStatus = "Bonus skipped to the result.";
+    }
+
+    private async Task DoSpinAsync((string Symbol, int Count)? forced = null)
+    {
+        if (spinning || CurrentMode is null || Session.Profile is null)
+        {
+            return;
+        }
+
+        if (stake < CurrentMode.MinStake || stake > CurrentMode.MaxStake)
+        {
+            Toasts.Error($"This table takes {CurrentMode.MinStake:N0} to {CurrentMode.MaxStake:N0} SS.");
+            StopAutoRoll("Auto-roll stopped: stake is outside this table's limits.");
+            return;
+        }
+        if (stake > Session.Profile.SpiritStones)
+        {
+            Toasts.Error("Your wallet cannot cover that stake.");
+            StopAutoRoll("Auto-roll stopped: balance cannot cover the next stake.");
+            return;
+        }
+
+        await Audio.SpinAsync();
+
+        spinning = true;
+        var isAutoSpin = autoActive;
+        lastResult = null;
+        popupVisible = false;
+        activePips = 0;
+        eventMessages.Clear();
+        featureOverlayOpen = false;
+        bonusVisible = false;
+        ResetCells();
+        StateHasChanged();
+
+        var spinCts = new CancellationTokenSource();
+        var rollTask = AnimateSpinLoopAsync(spinCts.Token);
+        var startedAt = DateTime.UtcNow;
+
+        try
+        {
+            var result = await Game.SpinAsync(CurrentMode, stake, forced);
+
+            var elapsed = (DateTime.UtcNow - startedAt).TotalMilliseconds;
+            if (elapsed < 850)
+            {
+                await Task.Delay((int)(850 - elapsed));
+            }
+
+            spinCts.Cancel();
+            await rollTask;
+
+            var firstGrid = result.Steps.Count > 0 ? result.Steps[0].Grid : result.Grid;
+            await SettleGridAsync(firstGrid);
+            activePips = Math.Min(result.Scatters, 4);
+            StateHasChanged();
+
+            await PlayCascadesAsync(result.Steps, result.Grid, quick: false, CancellationToken.None);
+
+            if (result.Feature is not null)
+            {
+                featureCts = new CancellationTokenSource();
+                featureRunning = true;
+                await PlayFeatureAsync(result.Feature, result.Grid, featureCts.Token);
+                featureRunning = false;
+                featureCts.Dispose();
+                featureCts = null;
+
+                ShowFeatureSummary(result.Feature, silent: isAutoSpin);
+            }
+
+            lastResult = result;
+            BuildEventAlerts(result);
+            ShowWinPopup(result);
+
+            recentRounds.Insert(0, new RoundRecord
+            {
+                ModeSlug = CurrentMode.Slug,
+                ModeName = CurrentMode.Name,
+                Stake = result.Stake,
+                Payout = result.Payout,
+                IsWin = result.Win,
+                Cascades = result.Cascades,
+                FreeSpinsWon = result.Feature?.Granted ?? 0,
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+            if (recentRounds.Count > 8)
+            {
+                recentRounds.RemoveAt(recentRounds.Count - 1);
+            }
+
+            if (isAutoSpin)
+            {
+                autoRemaining--;
+            }
+
+            spinning = false;
+
+            if (result.Forced)
+            {
+                StopAutoRoll("Test spin complete. Auto-roll is off while testing.");
+                betaStatus = "Forced outcome played. " +
+                             (result.Win ? $"Paid +{Format.Money(result.Payout)} SS." : "No win this time.") +
+                             (result.Feature is not null ? " Heavenly Tribulation opened." : "");
+            }
+            else if (autoActive && autoRemaining <= 0)
+            {
+                StopAutoRoll("Auto-roll finished its selected spin limit.");
+            }
+            else if (autoActive)
+            {
+                autoStatus = $"Auto-roll active: {autoRemaining} spins remaining.";
+                StateHasChanged();
+                await Task.Delay(450);
+                if (autoActive)
+                {
+                    _ = DoSpinAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            spinCts.Cancel();
+            try { await rollTask; } catch { }
+            ResetCells();
+            spinning = false;
+            StopAutoRoll("Auto-roll stopped because the spin request failed.");
+            if (forced is not null)
+            {
+                betaStatus = $"Test spin failed: {ex.Message}";
+            }
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            spinCts.Dispose();
+            StateHasChanged();
+        }
+    }
+
+    private async Task AnimateSpinLoopAsync(CancellationToken ct)
+    {
+        var keys = Symbols.GridKeys;
+        foreach (var cell in gridCells)
+        {
+            cell.StateClass = "slot-spinning";
+        }
+        while (!ct.IsCancellationRequested)
+        {
+            for (var i = 0; i < gridCells.Length; i++)
+            {
+                gridCells[i].Key = keys[uiRng.Next(keys.Length)];
+            }
+            StateHasChanged();
+            try
+            {
+                await Task.Delay(90, ct);
+            }
+            catch (TaskCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task SettleGridAsync(IReadOnlyList<string> targetGrid)
+    {
+        for (var col = 0; col < Symbols.Cols; col++)
+        {
+            for (var row = 0; row < Symbols.Rows; row++)
+            {
+                var idx = row * Symbols.Cols + col;
+                if (idx < targetGrid.Count)
+                {
+                    gridCells[idx].Key = targetGrid[idx];
+                    gridCells[idx].StateClass = "slot-settle";
+                }
+            }
+            StateHasChanged();
+            await Audio.LockAsync(col);
+            await Task.Delay(55);
+        }
+
+        await Task.Delay(120);
+        ResetCells();
+        StateHasChanged();
+    }
+
+    private async Task PlayCascadesAsync(
+        IReadOnlyList<CascadeStep> steps, IReadOnlyList<string> finalGrid, bool quick, CancellationToken ct)
+    {
+        if (steps.Count == 0)
+        {
+            ResetCells();
+            RenderGrid(finalGrid);
+            return;
+        }
+
+        var startWait = quick ? 100 : 170;
+        var stepWait = quick ? 360 : 620;
+
+        foreach (var step in steps)
+        {
+            if (ct.IsCancellationRequested) break;
+            ResetCells();
+            RenderGrid(step.Grid);
+            await SafeDelayAsync(startWait, ct);
+            if (ct.IsCancellationRequested) break;
+
+            await Audio.MatchAsync(step.Wins);
+            var winSet = step.Cells.ToHashSet();
+            for (var i = 0; i < gridCells.Length; i++)
+            {
+                if (winSet.Contains(i))
+                {
+                    gridCells[i].StateClass = "slot-win";
+                    gridCells[i].Style = "border-color:rgba(69,195,147,0.7);background:rgba(69,195,147,0.12);box-shadow:0 0 16px rgba(69,195,147,0.3)";
+                }
+                else
+                {
+                    gridCells[i].Style = "opacity:0.35";
+                }
+            }
+            StateHasChanged();
+            await SafeDelayAsync(stepWait, ct);
+        }
+
+        ResetCells();
+        RenderGrid(finalGrid);
+    }
+
+    private async Task PlayFeatureAsync(FeatureResult feat, IReadOnlyList<string> finalGrid, CancellationToken ct)
+    {
+        if (feat.Spins.Count == 0) return;
+
+        bonusVisible = true;
+        bonusSpinsLeft = feat.Spins.Count;
+        bonusMult = 1.0;
+        bonusWin = 0m;
+        StateHasChanged();
+
+        for (var i = 0; i < feat.Spins.Count; i++)
+        {
+            if (ct.IsCancellationRequested) break;
+            var spin = feat.Spins[i];
+            bonusSpinsLeft = feat.Spins.Count - i;
+            bonusMult = spin.Mult;
+            StateHasChanged();
+
+            await SafeDelayAsync(150, ct);
+            if (ct.IsCancellationRequested) break;
+
+            await SettleGridAsync(spin.Grid);
+            await PlayCascadesAsync(spin.Steps, spin.FinalGrid, quick: true, ct);
+
+            bonusWin += spin.Payout;
+            bonusSpinsLeft = Math.Max(0, feat.Spins.Count - i - 1);
+            StateHasChanged();
+            await SafeDelayAsync(140, ct);
+        }
+
+        bonusSpinsLeft = 0;
+        bonusWin = feat.Total;
+        if (ct.IsCancellationRequested)
+        {
+            ResetCells();
+            RenderGrid(finalGrid);
+        }
+        StateHasChanged();
+    }
+
+    private void ShowFeatureSummary(FeatureResult feat, bool silent)
+    {
+        bonusVisible = true;
+        bonusSpinsLeft = 0;
+        bonusMult = feat.BestMult;
+        bonusWin = feat.Total;
+
+        featurePlayed = feat.Played;
+        featureBestMult = feat.BestMult;
+        featureTotal = feat.Total;
+        featureOverlayText = $"{feat.Played} spins beneath the storm. The Flying Sword never sleeps.";
+
+        if (!silent)
+        {
+            featureOverlayOpen = true;
+            _ = Audio.ThunderAsync();
+        }
+    }
+
+    private void BuildEventAlerts(SpinResult data)
+    {
+        eventMessages.Clear();
+        if (data.Scatters > 0)
+        {
+            if (data.Feature is not null)
+            {
+                eventMessages.Add($"{data.Scatters} scatter seals — Heavenly Tribulation triggered.");
+            }
+            else
+            {
+                eventMessages.Add($"{data.Scatters} scatter seal{(data.Scatters == 1 ? "" : "s")} landed ({Symbols.ScatterMin} needed for bonus).");
+            }
+        }
+        if (data.FavorBoost > 0)
+        {
+            eventMessages.Add($"Heaven's Favor answered: +{Format.Money(data.FavorBoost)} SS bonus.");
+        }
+        eventTitle = data.Feature is not null ? "Heavenly Tribulation" : "Seal Echo";
+    }
+
+    private void ShowWinPopup(SpinResult data)
+    {
+        if (!data.Win)
+        {
+            popupVisible = false;
+            return;
+        }
+
+        WinLine? bestLine = null;
+        var bestRank = 0;
+        void Scan(IEnumerable<CascadeStep> steps)
+        {
+            foreach (var step in steps)
+            {
+                foreach (var win in step.Wins)
+                {
+                    if (PopupTiers.TryGetValue(win.Key, out var rank) && rank > bestRank)
+                    {
+                        bestRank = rank;
+                        bestLine = win;
+                    }
+                }
+            }
+        }
+
+        Scan(data.Steps);
+        if (data.Feature is not null)
+        {
+            foreach (var s in data.Feature.Spins) Scan(s.Steps);
+        }
+
+        var notable = bestLine is not null || data.Feature is not null || data.Cascades >= 3 || data.Payout >= data.Stake * 5m;
+        if (!notable)
+        {
+            popupVisible = false;
+            return;
+        }
+
+        popupSymbol = bestLine is not null ? Symbols.Get(bestLine.Key) : null;
+        if (bestLine is not null && popupSymbol is not null)
+        {
+            popupLabel = popupSymbol.Name;
+            popupMeta = $"{bestLine.Count} matching · {bestLine.Tier} · ×{bestLine.Mult:0} stake";
+        }
+        else
+        {
+            popupLabel = data.Feature is not null ? "Heavenly Tribulation" : data.Cascades > 1 ? "Cascade win" : "Win";
+            popupMeta = data.Cascades > 1 ? $"{data.Cascades} cascades" : "";
+        }
+
+        popupAmount = data.Payout;
+        popupVisible = true;
+
+        popupCts?.Cancel();
+        popupCts = new CancellationTokenSource();
+        var token = popupCts.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(bestLine is not null ? 3400 : 2600, token);
+                await InvokeAsync(() =>
+                {
+                    popupVisible = false;
+                    StateHasChanged();
+                });
+            }
+            catch (TaskCanceledException) { }
+        });
+    }
+
+    private static async Task SafeDelayAsync(int ms, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(ms, ct);
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= HandleChanged;
+        featureCts?.Cancel();
+        featureCts?.Dispose();
+        popupCts?.Cancel();
+        popupCts?.Dispose();
+    }
+}

@@ -1,0 +1,326 @@
+@page "/ring"
+@inject SessionState Session
+@inject SupabaseClient Api
+@inject GameService Game
+@inject MusicService Music
+@inject NavigationManager Nav
+@inject ToastService Toasts
+@implements IDisposable
+
+<PageTitle>Wallet · Reign of Fortune</PageTitle>
+
+@if (Session.Profile is null)
+{
+    <div class="mx-auto max-w-[900px] px-4 py-16 text-center">
+        <p class="text-sm text-mist-dim">Sign in to open your wallet.</p>
+    </div>
+}
+else
+{
+    <div class="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-12">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Wallet</p>
+        <h1 class="title-display mt-3 text-3xl text-mist sm:text-4xl">Wallet</h1>
+
+        <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+            <section class="panel frame-tile relative overflow-hidden p-6 sm:p-8">
+                <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(224,170,62,.18),transparent_65%)]"></div>
+
+                <div class="relative">
+                    <p class="label">Balance held</p>
+                    <p class="num mt-2 break-words text-[clamp(1.9rem,5.5vw,3.6rem)] font-semibold leading-[1.05] text-gold-lt"
+                       title="@Format.Exact(Session.Profile.SpiritStones)">
+                        @Format.Compact(Session.Profile.SpiritStones)<span class="ml-3 text-lg text-mist-faint">SS</span>
+                    </p>
+                    <p class="mt-3 text-sm text-mist-dim">
+                        Exact balance:
+                        <span class="num font-semibold text-mist">@Format.Exact(Session.Profile.SpiritStones)</span>
+                        &middot;
+                        <span class="num font-semibold text-jade">₱@Format.Money(Session.Profile.SpiritStones)</span> at parity
+                    </p>
+
+                    <div class="rule mt-7 grid gap-5 pt-6 sm:grid-cols-3">
+                        <div>
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-mist-faint">Conversion</p>
+                            <p class="num mt-1 text-lg text-mist">1 SS = ₱1.00</p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-mist-faint">Heaven's Favor</p>
+                            <p class="num mt-1 text-lg @(Session.Profile.FortuneFavor > 0 ? "text-gold-lt" : "text-mist")">
+                                @Session.Profile.FortuneFavor%
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-mist-faint">Grid</p>
+                            <p class="mt-1 text-lg text-mist">6&times;5 scatter</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-7 flex flex-wrap gap-3">
+                        <NavLink href="topup" class="btn btn-gold px-6 py-2.5 text-sm uppercase tracking-[0.12em]">Top Up</NavLink>
+                        <NavLink href="play" class="btn btn-ghost px-6 py-2.5 text-sm">Back to the trials</NavLink>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel frame-tile h-fit p-6 sm:p-7">
+                <div class="flex items-baseline justify-between gap-4">
+                    <h2 class="title-display text-xl text-mist">Cash Out</h2>
+                    @if (LatestPending is not null)
+                    {
+                        <span class="chip chip-gold">1 pending</span>
+                    }
+                </div>
+                <p class="mt-2 text-sm leading-relaxed text-mist-dim">
+                    Withdraw Spirit Stones as pesos. Minimum @CashoutMin.ToString("N0") SS.
+                </p>
+
+                @if (LatestPending is not null)
+                {
+                    <div class="mt-4 rounded-lg border border-gold/30 bg-gold/5 px-4 py-3">
+                        <p class="text-[10px] uppercase tracking-[0.18em] text-mist-faint">Latest request</p>
+                        <p class="num mt-1 text-sm font-semibold text-gold-dk" title="₱@Format.Money(Math.Abs(LatestPending.Amount))">
+                            ₱@Format.Compact(Math.Abs(LatestPending.Amount)) &middot; @LatestPending.Note
+                        </p>
+                        <p class="mt-1 text-xs text-mist-dim">Reference @LatestPending.Id.ToString("D6") · processing</p>
+                    </div>
+                }
+
+                <form class="mt-5" @onsubmit="SubmitCashoutAsync" @onsubmit:preventDefault>
+                    <div class="mt-5">
+                        <label class="label" for="cashout-amount">Amount</label>
+                        <div class="relative">
+                            <input class="field num pr-16" type="number" id="cashout-amount"
+                                   min="@CashoutMin" max="@Session.Profile.SpiritStones"
+                                   step="1" inputmode="numeric" placeholder="@CashoutMin.ToString("N0")"
+                                   required @bind="amountText" />
+                            <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs uppercase tracking-[0.16em] text-mist-faint">SS</span>
+                        </div>
+                        <p class="mt-1.5 text-xs text-mist-faint" title="@Format.Exact(Session.Profile.SpiritStones)">
+                            Wallet holds @Format.Compact(Session.Profile.SpiritStones) SS.
+                        </p>
+                    </div>
+
+                    <div class="mt-5">
+                        <label class="label" for="cashout-method">Send to</label>
+                        <select class="field" id="cashout-method" @bind="method">
+                            @foreach (var m in Methods)
+                            {
+                                <option value="@m">@m</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mt-4 grid gap-3">
+                        <div>
+                            <label class="label" for="cashout-name">Account name</label>
+                            <input class="field" id="cashout-name" type="text"
+                                   autocomplete="name" maxlength="80"
+                                   placeholder="Full name on the account" required @bind="accountHolder" />
+                        </div>
+                        <div>
+                            <label class="label" for="cashout-account">Mobile number or account number</label>
+                            <input class="field num" id="cashout-account" type="text"
+                                   inputmode="numeric" autocomplete="off" maxlength="32"
+                                   placeholder="09XX XXX XXXX" required @bind="accountNumber" />
+                        </div>
+                    </div>
+
+                    <button type="submit" disabled="@processing"
+                            class="btn btn-gold mt-6 w-full py-3 text-sm uppercase tracking-[0.14em]">
+                        @(processing ? "Submitting…" : "Request Cashout")
+                    </button>
+                    <p class="mt-3 text-xs leading-relaxed text-mist-faint">
+                        Payouts are sent only to an account in your own name. Requests are
+                        reviewed before release and usually settle within 1–2 banking days.
+                    </p>
+                </form>
+            </section>
+        </div>
+
+        <section class="panel frame-tile mt-6 p-6 sm:p-7">
+            <div class="flex items-baseline justify-between gap-4">
+                <h2 class="title-display text-xl text-mist">Ledger</h2>
+                <span class="text-xs uppercase tracking-[0.18em] text-mist-faint">Most recent 60</span>
+            </div>
+
+            @if (loadingLedger)
+            {
+                <p class="mt-5 text-sm text-mist-faint">Reading the heavenly ledger…</p>
+            }
+            else if (entries.Count > 0)
+            {
+                <ul class="mt-5 divide-y divide-line/70">
+                    @foreach (var t in entries)
+                    {
+                        var absAmount = Math.Abs(t.Amount);
+                        <li class="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3">
+                            <span class="num w-[112px] shrink-0 text-xs text-mist-faint">
+                                @t.CreatedAt.ToLocalTime().ToString("MMM dd, HH:mm")
+                            </span>
+
+                            <span class="chip @(t.Kind is "win" or "topup" or "bonus" ? "chip-gold" : "")">
+                                @t.KindLabel
+                            </span>
+                            @if (t.IsPending)
+                            {
+                                <span class="chip">Pending</span>
+                            }
+
+                            <span class="min-w-[140px] flex-1 truncate text-sm text-mist-dim">@t.Note</span>
+
+                            <span class="num ml-auto text-sm font-semibold @(t.Kind is "win" or "topup" or "bonus" ? "text-jade" : "text-mist")"
+                                  title="@Format.Exact(absAmount)">
+                                @(t.IsCredit ? "+" : "−")@Format.Compact(absAmount)
+                            </span>
+
+                            <span class="num w-full text-right text-xs text-mist-faint sm:w-[132px] sm:text-left"
+                                  title="@Format.Exact(t.BalanceAfter)">
+                                &rarr; @Format.Compact(t.BalanceAfter)
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <div class="mt-5 rounded-xl border border-dashed border-line px-5 py-10 text-center">
+                    <p class="text-sm text-mist-dim">No movement yet.</p>
+                    <NavLink href="topup" class="btn btn-ghost mt-4 px-5 py-2 text-sm">Fund the wallet</NavLink>
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@if (processing)
+{
+    <div class="pay-overlay flex" role="status" aria-live="polite">
+        <div class="pay-sheet">
+            <span class="pay-spinner" aria-hidden="true">命</span>
+            <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">Withdrawal</p>
+            <p class="mt-2 text-sm font-semibold text-mist">@overlayTitle</p>
+            <p class="mt-1 text-xs leading-relaxed text-mist-dim">@overlayDetail</p>
+            <div class="pay-track mt-5"><span style="width:@(overlayPct)%"></span></div>
+            <p class="mt-4 text-[10px] uppercase tracking-[0.2em] text-mist-faint">Do not refresh or close this page</p>
+        </div>
+    </div>
+}
+
+@code {
+    private const decimal CashoutMin = 100m;
+    private static readonly string[] Methods = { "GCash", "Maya", "Bank Transfer" };
+
+    private List<LedgerEntry> entries = new();
+    private bool loadingLedger = true;
+    private bool processing;
+
+    private string amountText = "";
+    private string method = Methods[0];
+    private string accountHolder = "";
+    private string accountNumber = "";
+
+    private string overlayTitle = "Submitting request…";
+    private string overlayDetail = "";
+    private int overlayPct = 18;
+
+    private LedgerEntry? LatestPending =>
+        entries.FirstOrDefault(e => e.Kind == "cashout" && e.IsPending);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Music.Set("game/audio/landing_page.mp3", "Wallet");
+        Session.Changed += HandleChanged;
+
+        if (!Session.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        accountHolder = Session.Profile?.Name ?? "";
+        await LoadLedgerAsync();
+    }
+
+    private async Task LoadLedgerAsync()
+    {
+        loadingLedger = true;
+        try
+        {
+            entries = await Api.GetLedgerAsync(60);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            loadingLedger = false;
+        }
+    }
+
+    private async Task SubmitCashoutAsync()
+    {
+        if (Session.Profile is null || processing)
+        {
+            return;
+        }
+
+        if (!decimal.TryParse(amountText, out var amount) || amount < CashoutMin || amount > Session.Profile.SpiritStones)
+        {
+            Toasts.Error($"Enter an amount from {CashoutMin:N0} to {Session.Profile.SpiritStones:N0} SS.");
+            return;
+        }
+        if (accountHolder.Trim().Length < 2)
+        {
+            Toasts.Error("Enter the full name on the receiving account.");
+            return;
+        }
+        if (GameService.LastFour(accountNumber).Length < 4)
+        {
+            Toasts.Error("Enter a valid mobile number or bank account number.");
+            return;
+        }
+
+        processing = true;
+        overlayTitle = "Submitting request…";
+        overlayDetail = $"Locking ₱{Format.Money(amount)} for {method} and writing the ledger entry.";
+        overlayPct = 18;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(700);
+            overlayTitle = "Verifying destination…";
+            overlayDetail = "Checking that the account name matches your registered identity.";
+            overlayPct = 62;
+            StateHasChanged();
+
+            await Task.Delay(750);
+            overlayTitle = "Queuing payout…";
+            overlayDetail = "Request accepted. Debiting your wallet and recording the pending payout.";
+            overlayPct = 94;
+            StateHasChanged();
+
+            await Game.CashOutAsync(amount, method, accountNumber, accountHolder);
+            Toasts.Success($"Cashout of ₱{Format.Money(amount)} queued for {method}.");
+            amountText = "";
+            accountNumber = "";
+            await LoadLedgerAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            processing = false;
+        }
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= HandleChanged;
+    }
+}

@@ -1,0 +1,207 @@
+@page "/menu"
+@inject SessionState Session
+@inject SupabaseClient Api
+@inject GameService Game
+@inject MusicService Music
+@inject NavigationManager Nav
+@inject ToastService Toasts
+@implements IDisposable
+
+<PageTitle>Sanctum · Reign of Fortune</PageTitle>
+
+@if (Session.Profile is null)
+{
+    <div class="mx-auto max-w-[900px] px-4 py-16 text-center">
+        <p class="text-sm text-mist-dim">Sign in to open the sanctum.</p>
+    </div>
+}
+else
+{
+    <div class="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-12">
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+
+            <aside class="panel frame-tile flex flex-col justify-between p-6 sm:p-7">
+                <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Sanctum</p>
+                    <h1 class="title-display mt-3 text-2xl text-mist">@Session.Profile.Name</h1>
+
+                    <div class="rule mt-6 pt-6">
+                        <p class="label">Wallet</p>
+                        <p class="num text-4xl font-semibold text-gold-lt"
+                           title="@Format.Exact(Session.Profile.SpiritStones)">
+                            @Format.Compact(Session.Profile.SpiritStones)<span class="ml-2 text-base text-mist-faint">SS</span>
+                        </p>
+                        <p class="mt-1.5 text-sm text-mist-dim"
+                           title="@Format.Exact(Session.Profile.SpiritStones)">
+                            ≈ ₱@Format.Compact(Session.Profile.SpiritStones) at parity
+                        </p>
+                    </div>
+
+                    @if (Session.Profile.FortuneFavor > 0)
+                    {
+                        <div class="mt-6">
+                            <div class="flex items-baseline justify-between">
+                                <p class="label !mb-0">Heaven's Favor</p>
+                                <span class="num text-xs text-mist-dim">@Session.Profile.FortuneFavor%</span>
+                            </div>
+                            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-ink-4">
+                                <div class="h-full rounded-full bg-gold transition-all duration-500"
+                                     style="width:@(Session.Profile.FortuneFavor)%"></div>
+                            </div>
+                            <p class="mt-2 text-xs text-mist-faint">Fills on losses. At full, the next win pays 1.5×.</p>
+                        </div>
+                    }
+                </div>
+
+                <div class="mt-8 grid gap-2">
+                    <NavLink href="ring" class="btn btn-ghost w-full py-2.5 text-sm">Open Wallet</NavLink>
+                    <NavLink href="topup" class="btn btn-gold w-full py-2.5 text-sm">Top Up Spirit Stones</NavLink>
+                </div>
+            </aside>
+
+            <div class="grid gap-6">
+                <NavLink href="play" class="panel frame-tile group relative flex min-h-[240px] flex-col justify-end overflow-hidden p-6 sm:p-8">
+                    <div class="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(224,170,62,.24),transparent_65%)] transition duration-500 group-hover:scale-110"></div>
+                    <img src="game/slot_machine_icons/dao_emblem.png" alt="" aria-hidden="true"
+                         class="tile-emblem hidden select-none pointer-events-none sm:block" />
+                    <p class="relative text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/85">Three trials await</p>
+                    <h2 class="relative title-display mt-3 text-3xl leading-tight text-mist sm:text-4xl">Enter the Trials</h2>
+                    <p class="relative mt-3 max-w-[44ch] text-sm leading-relaxed text-mist-dim">
+                        Choose a table, set your stake, and let the grid decide whether the
+                        mountain favours you today.
+                    </p>
+                    <span class="plaque menu-plaque relative mt-6 self-start"
+                          style="--plaque:url('/game/buttons/landing.png')">
+                        <span class="plaque-label">Choose a table</span>
+                    </span>
+                </NavLink>
+
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <NavLink href="topup" class="panel frame-tile group p-6 transition hover:border-gold/50">
+                        <div class="flex items-start justify-between">
+                            <span class="text-[11px] font-semibold uppercase tracking-[0.28em] text-mist-faint">Deposit</span>
+                            <span class="num text-xs text-jade">1 SS = ₱1</span>
+                        </div>
+                        <h3 class="title-display mt-4 text-xl text-mist">Top Up</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-mist-dim">
+                            Move pesos into your wallet as Spirit Stones and start the session funded.
+                        </p>
+                        <span class="mt-5 inline-block text-sm text-gold-lt transition group-hover:translate-x-0.5">Add stones →</span>
+                    </NavLink>
+
+                    <NavLink href="ring" class="panel frame-tile group p-6 transition hover:border-gold/50">
+                        <div class="flex items-start justify-between">
+                            <span class="text-[11px] font-semibold uppercase tracking-[0.28em] text-mist-faint">Withdraw</span>
+                        </div>
+                        <h3 class="title-display mt-4 text-xl text-mist">Cash Out</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-mist-dim">
+                            Convert wallet Spirit Stones back to Philippine Pesos at parity, then review the ledger.
+                        </p>
+                        <span class="mt-5 inline-block text-sm text-gold-lt transition group-hover:translate-x-0.5">Open the wallet →</span>
+                    </NavLink>
+                </div>
+
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <NavLink href="paytable" class="panel frame-tile flex items-center justify-between gap-4 p-5 transition hover:border-gold/50">
+                        <div>
+                            <h3 class="title-display text-base text-mist">Paytable &amp; Odds</h3>
+                            <p class="mt-1 text-xs text-mist-dim">Cell weights, payouts, house margin — 6×5 grid.</p>
+                        </div>
+                        <span class="num text-sm text-gold">6×5</span>
+                    </NavLink>
+
+                    <div class="panel frame-tile flex items-center justify-between gap-4 p-5">
+                        <div>
+                            <h3 class="title-display text-base text-mist">Reset Wallet</h3>
+                            <p class="mt-1 text-xs text-mist-dim">Fresh 5,000 SS balance, clean ledger.</p>
+                        </div>
+                        <button type="button" class="btn btn-ghost px-4 py-2 text-xs"
+                                disabled="@busy" @onclick="ResetAsync">
+                            @(busy ? "Resetting…" : "Reset")
+                        </button>
+                    </div>
+                </div>
+
+                @if (recent.Count > 0)
+                {
+                    <section class="panel frame-tile p-6">
+                        <div class="flex items-baseline justify-between">
+                            <h3 class="title-display text-base text-mist">Last spins</h3>
+                            <NavLink href="paytable" class="text-xs text-mist-faint hover:text-mist">How the odds work</NavLink>
+                        </div>
+                        <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+                            @foreach (var round in recent)
+                            {
+                                <li class="flex items-center gap-3 rounded-lg border border-line/70 bg-ink-2/70 px-3 py-2">
+                                    <img src="game/slot_machine_icons/dao_emblem.png" alt=""
+                                         class="h-7 w-7 object-contain" />
+                                    <span class="min-w-0 flex-1 truncate text-sm text-mist">@round.ModeName</span>
+                                    <span class="num text-xs @(round.IsWin ? "text-jade" : "text-mist-faint")">
+                                        @(round.IsWin ? "+" + Format.Compact(round.Payout) : "-" + Format.Compact(round.Stake))
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<RoundRecord> recent = new();
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Music.Set("game/audio/landing_page.mp3", "Sanctum");
+        Session.Changed += HandleChanged;
+
+        if (!Session.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            recent = await Api.GetRoundsAsync(null, 6);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        busy = true;
+        try
+        {
+            await Game.ResetAsync();
+            Toasts.Success("Realm reset: 5,000 Spirit Stones, clean ledger.");
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= HandleChanged;
+    }
+}

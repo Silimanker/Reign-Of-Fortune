@@ -1,0 +1,67 @@
+@page "/play"
+@inject MusicService Music
+@inject SessionState Session
+@inject NavigationManager Nav
+
+<PageTitle>Trials · Reign of Fortune</PageTitle>
+
+<div class="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-12">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Choose a table</p>
+    <h1 class="title-display mt-3 text-3xl leading-tight text-mist sm:text-4xl">Three trials, one grid</h1>
+
+    <div class="mt-8 grid gap-6 lg:grid-cols-3">
+        @foreach (var mode in ReignOfFortune.Models.Modes.All)
+        {
+            <article class="panel frame-tile mode-card flex flex-col overflow-hidden @(mode == ReignOfFortune.Models.Modes.All[^1] ? "border-gold/40" : "")">
+                <div class="mode-card-art">
+                    <img src="@mode.Art" alt="" loading="lazy" width="736" height="412" />
+                </div>
+
+                <div class="flex flex-1 flex-col p-6 sm:p-7">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.28em] text-mist-faint">@mode.Sect</p>
+                            <h2 class="title-display mt-2.5 text-2xl leading-tight text-mist">@mode.Name</h2>
+                        </div>
+                        <span class="chip @RiskClass(mode.Risk)">@mode.Risk</span>
+                    </div>
+
+                    <p class="mt-4 text-sm leading-relaxed text-mist-dim">@mode.Description</p>
+
+                    <dl class="rule mt-6 grid gap-3 pt-6 text-sm">
+                        <div class="flex items-baseline justify-between gap-3">
+                            <dt class="text-mist-dim">Stake range</dt>
+                            <dd class="num font-semibold text-mist">@mode.MinStake.ToString("N0") – @mode.MaxStake.ToString("N0") SS</dd>
+                        </div>
+                    </dl>
+
+                    <div class="mt-auto pt-6">
+                        <a href="play/@mode.Slug" class="plaque mode-plaque"
+                           style="--plaque:url('@mode.Button')">
+                            <span class="plaque-label">Enter @mode.Name</span>
+                        </a>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-center justify-end gap-4">
+        <NavLink href="paytable" class="btn btn-ghost px-5 py-2.5 text-sm">Paytable &amp; odds</NavLink>
+        <NavLink href="menu" class="btn btn-ghost px-5 py-2.5 text-sm">Back to sanctum</NavLink>
+    </div>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Music.Set("game/audio/landing_page.mp3", "Trials");
+    }
+
+    private static string RiskClass(string risk) => risk switch
+    {
+        "Gentle" => "!border-jade/50 !text-jade",
+        "Volatile" => "!border-ember/50 !text-ember",
+        _ => "chip-gold",
+    };
+}

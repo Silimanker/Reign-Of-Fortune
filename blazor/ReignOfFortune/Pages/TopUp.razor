@@ -1,0 +1,246 @@
+@page "/topup"
+@inject SessionState Session
+@inject GameService Game
+@inject MusicService Music
+@inject NavigationManager Nav
+@inject ToastService Toasts
+@implements IDisposable
+
+<PageTitle>Top Up · Reign of Fortune</PageTitle>
+
+@if (Session.Profile is null)
+{
+    <div class="mx-auto max-w-[900px] px-4 py-16 text-center">
+        <p class="text-sm text-mist-dim">Sign in to fund your wallet.</p>
+    </div>
+}
+else
+{
+    <div class="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-12">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/80">Deposit</p>
+        <h1 class="title-display mt-3 text-3xl text-mist sm:text-4xl">Top Up Spirit Stones</h1>
+        <p class="mt-3 max-w-[62ch] text-sm leading-relaxed text-mist-dim">
+            Pesos enter, Spirit Stones arrive. One Spirit Stone is worth one peso, so
+            what you see in the wallet is what you can cash out.
+        </p>
+
+        <form class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]"
+              @onsubmit="SubmitTopUpAsync" @onsubmit:preventDefault>
+
+            <div class="panel frame-tile p-6 sm:p-7">
+                <fieldset>
+                    <legend class="label">Choose an amount</legend>
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                        @foreach (var p in Presets)
+                        {
+                            var selected = string.IsNullOrWhiteSpace(customAmount) && selectedPreset == p;
+                            <button type="button"
+                                    @onclick="() => SelectPreset(p)"
+                                    class="cursor-pointer rounded-xl border px-3 py-3.5 text-center transition @(selected ? "border-gold bg-gold/12 shadow-[0_0_0_1px_rgba(139,94,20,.45)]" : "border-line bg-ink-2 hover:border-mist-faint/60")">
+                                <span class="num block text-base font-semibold text-mist">@p.ToString("N0")</span>
+                                <span class="block text-[10px] uppercase tracking-[0.16em] text-mist-faint">SS</span>
+                            </button>
+                        }
+                    </div>
+                </fieldset>
+
+                <div class="mt-6">
+                    <label class="label" for="custom">Or enter another amount</label>
+                    <div class="relative">
+                        <input class="field num pr-16" type="number" id="custom"
+                               min="@TopupMin" max="@TopupMax"
+                               step="1" inputmode="numeric"
+                               placeholder="@($"{TopupMin:N0} – {TopupMax:N0}")"
+                               @bind="customAmount" @bind:event="oninput" />
+                        <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs uppercase tracking-[0.16em] text-mist-faint">SS</span>
+                    </div>
+                    <p class="mt-1.5 text-xs text-mist-faint">Anything typed here overrides the selection above.</p>
+                </div>
+
+                <fieldset class="mt-7">
+                    <legend class="label">Payment channel</legend>
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        @foreach (var m in Methods)
+                        {
+                            var active = method == m;
+                            <button type="button"
+                                    @onclick="() => method = m"
+                                    class="cursor-pointer rounded-xl border px-3 py-3 text-center text-sm transition @(active ? "border-gold bg-gold/12 text-gold-lt" : "border-line bg-ink-2 hover:border-mist-faint/60")">
+                                @m
+                            </button>
+                        }
+                    </div>
+                </fieldset>
+
+                <div class="mt-7">
+                    <label class="label" for="topup-account">Mobile number or account</label>
+                    <input class="field num" id="topup-account" type="text"
+                           inputmode="numeric" autocomplete="tel" maxlength="24" minlength="4"
+                           placeholder="09XX XXX XXXX" required @bind="account" />
+                    <p class="mt-1.5 text-xs text-mist-faint">
+                        The account you are paying from. Only the last four digits appear on the ledger.
+                    </p>
+                </div>
+            </div>
+
+            <aside class="panel frame-tile flex h-fit flex-col p-6 sm:p-7">
+                <p class="label">Summary</p>
+
+                <dl class="mt-2 space-y-3 text-sm">
+                    <div class="flex items-baseline justify-between gap-4">
+                        <dt class="text-mist-dim">Top-up</dt>
+                        <dd class="num font-semibold text-mist">@EffectiveAmount.ToString("N0") SS</dd>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-4">
+                        <dt class="text-mist-dim">Channel</dt>
+                        <dd class="text-mist">@method</dd>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-4">
+                        <dt class="text-mist-dim">Processing fee</dt>
+                        <dd class="num text-mist">₱0.00</dd>
+                    </div>
+                </dl>
+
+                <div class="rule mt-5 pt-5">
+                    <div class="flex items-baseline justify-between gap-4">
+                        <span class="text-sm text-mist-dim">Wallet after deposit</span>
+                        <span class="num text-xl font-semibold text-gold-lt"
+                              title="@Format.Exact(ProjectedBalance)">
+                            @Format.Compact(ProjectedBalance) SS
+                        </span>
+                    </div>
+                    <p class="mt-1 text-xs text-mist-faint">
+                        Current wallet: @Format.Exact(Session.Profile.SpiritStones)
+                    </p>
+                </div>
+
+                <button type="submit" disabled="@processing"
+                        class="btn btn-gold mt-6 w-full py-3 text-sm uppercase tracking-[0.14em]">
+                    @(processing ? "Processing…" : "Confirm Top-Up")
+                </button>
+
+                <p class="mt-4 text-xs leading-relaxed text-mist-faint">
+                    Payments pass through our licensed channel partners over an encrypted
+                    connection. Spirit Stones are credited once the channel confirms your
+                    transfer, usually within a few seconds.
+                </p>
+            </aside>
+        </form>
+    </div>
+}
+
+@if (processing)
+{
+    <div class="pay-overlay flex" role="status" aria-live="polite">
+        <div class="pay-sheet">
+            <span class="pay-spinner" aria-hidden="true">命</span>
+            <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">Secure Payment</p>
+            <p class="mt-2 text-sm font-semibold text-mist">@overlayTitle</p>
+            <p class="mt-1 text-xs leading-relaxed text-mist-dim">@overlayDetail</p>
+            <div class="pay-track mt-5"><span style="width:@(overlayPct)%"></span></div>
+            <p class="mt-4 text-[10px] uppercase tracking-[0.2em] text-mist-faint">Do not refresh or close this page</p>
+        </div>
+    </div>
+}
+
+@code {
+    private const decimal TopupMin = 100m;
+    private const decimal TopupMax = 100_000m;
+    private static readonly decimal[] Presets = { 100m, 500m, 1_000m, 5_000m, 10_000m };
+    private static readonly string[] Methods = { "GCash", "Maya", "Bank Transfer", "Card" };
+
+    private decimal selectedPreset = Presets[0];
+    private string customAmount = "";
+    private string method = Methods[0];
+    private string account = "";
+    private bool processing;
+
+    private string overlayTitle = "Contacting GCash…";
+    private string overlayDetail = "";
+    private int overlayPct = 12;
+
+    private decimal EffectiveAmount =>
+        decimal.TryParse(customAmount, out var custom) && custom > 0
+            ? custom
+            : selectedPreset;
+
+    private decimal ProjectedBalance =>
+        (Session.Profile?.SpiritStones ?? 0m) + EffectiveAmount;
+
+    protected override void OnInitialized()
+    {
+        Music.Set("game/audio/landing_page.mp3", "Top Up");
+        Session.Changed += HandleChanged;
+
+        if (!Session.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private void SelectPreset(decimal preset)
+    {
+        selectedPreset = preset;
+        customAmount = "";
+    }
+
+    private async Task SubmitTopUpAsync()
+    {
+        if (processing)
+        {
+            return;
+        }
+
+        var amount = EffectiveAmount;
+        if (amount < TopupMin || amount > TopupMax)
+        {
+            Toasts.Error($"Enter an amount from {TopupMin:N0} to {TopupMax:N0} SS.");
+            return;
+        }
+        if (GameService.LastFour(account).Length < 4)
+        {
+            Toasts.Error("Enter the mobile number or bank account you are paying from.");
+            return;
+        }
+
+        processing = true;
+        overlayTitle = $"Contacting {method}…";
+        overlayDetail = $"Opening a secure payment session for ₱{Format.Money(amount)}.";
+        overlayPct = 12;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(750);
+            overlayTitle = "Awaiting confirmation…";
+            overlayDetail = $"Approve the payment in {method} if you are prompted to.";
+            overlayPct = 58;
+            StateHasChanged();
+
+            await Task.Delay(750);
+            overlayTitle = "Crediting your wallet…";
+            overlayDetail = "Payment confirmed. Adding Spirit Stones to your balance.";
+            overlayPct = 92;
+            StateHasChanged();
+
+            await Game.TopUpAsync(amount, method, account);
+            Toasts.Success($"+{Format.Compact(amount)} SS added to your wallet via {method}.");
+            Nav.NavigateTo("ring");
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message);
+        }
+        finally
+        {
+            processing = false;
+        }
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= HandleChanged;
+    }
+}

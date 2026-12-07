@@ -1,0 +1,369 @@
+@page "/"
+@layout BareLayout
+@inject SessionState Session
+@inject MusicService Music
+@inject NavigationManager Nav
+@inject ToastService Toasts
+@implements IDisposable
+
+<PageTitle>Reign of Fortune · Xianxia Scatter-Pay</PageTitle>
+
+<section class="splash-screen" aria-labelledby="splash-title">
+    <div class="splash-veil" aria-hidden="true"></div>
+    <div class="splash-frame" aria-hidden="true"></div>
+
+    <header class="splash-top">
+        <div class="splash-brand">
+            <span class="splash-seal" aria-hidden="true">命</span>
+            <span class="splash-brand-copy">
+                <span class="splash-brand-name">Reign of Fortune</span>
+                <span class="splash-brand-sub">The Heavenly Ledger</span>
+            </span>
+        </div>
+
+        @if (Session.Profile is not null)
+        {
+            <div class="splash-account">
+                <span class="splash-account-name">@Session.Profile.Name</span>
+                <span class="splash-account-balance num"
+                      title="@Format.Exact(Session.Profile.SpiritStones)">@Format.Compact(Session.Profile.SpiritStones) SS</span>
+                <button type="button" class="splash-account-out" @onclick="SignOutAsync">Sign out</button>
+            </div>
+        }
+    </header>
+
+    <div class="splash-couplet splash-couplet--left" aria-hidden="true">天命</div>
+    <div class="splash-couplet splash-couplet--right" aria-hidden="true">仙緣</div>
+
+    <div class="splash-content">
+        <p class="splash-kicker">A Realm of Herbs, Treasures &amp; Lightning</p>
+
+        <h1 id="splash-title" class="splash-title">
+            <span class="splash-title-main">Reign</span>
+            <span class="splash-title-sub">of Fortune</span>
+        </h1>
+
+        <div class="splash-divider" aria-hidden="true">
+            <span></span><i></i><span></span>
+        </div>
+
+        <p class="splash-lede">
+            Eight or more of a kind pay anywhere on the grid.
+        </p>
+
+        <div class="splash-actions">
+            <button type="button" id="enterRealmBtn" class="plaque splash-plaque"
+                    style="--plaque:url('/game/buttons/landing.png')"
+                    @onclick="EnterAsync">
+                <span class="plaque-label">
+                    @(Session.IsAuthenticated ? "Enter the Realm" : "Sign In / Create Account")
+                    <span aria-hidden="true">&rarr;</span>
+                </span>
+            </button>
+        </div>
+    </div>
+
+    <footer class="splash-foot">
+        <span>6 × 5 Grid</span>
+        <i>·</i>
+        <span>8+ Pays Anywhere</span>
+        <i>·</i>
+        <span>Heavenly Tribulation</span>
+    </footer>
+</section>
+
+@if (showAuth)
+{
+    <div class="fixed inset-0 z-[70] flex items-center justify-center bg-[rgba(30,20,8,.62)] p-3 backdrop-blur-sm sm:p-4"
+         role="dialog" aria-modal="true" aria-labelledby="authTitle">
+        <div class="auth-card">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.32em] text-gold">Cultivator Access</p>
+                    <h2 id="authTitle" class="title-display mt-1.5 text-xl leading-tight text-mist sm:text-2xl">Enter the Realm</h2>
+                    <p class="mt-1.5 text-xs leading-relaxed text-mist-dim">
+                        Keep a wallet, a ledger and a seat at all three tables.
+                    </p>
+                </div>
+                <button type="button" class="auth-close" aria-label="Close" @onclick="CloseAuth">&times;</button>
+            </div>
+
+            <div class="auth-tabs" role="tablist" aria-label="Account access">
+                <button type="button" class="auth-tab @(authTab == "login" ? "is-active" : "")"
+                        role="tab" aria-selected="@(authTab == "login")" @onclick='() => SetTab("login")'>Sign In</button>
+                <button type="button" class="auth-tab @(authTab == "register" ? "is-active" : "")"
+                        role="tab" aria-selected="@(authTab == "register")" @onclick='() => SetTab("register")'>Create Account</button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(error))
+            {
+                <div class="auth-errors"><p>@error</p></div>
+            }
+
+            @if (authTab == "login")
+            {
+                <form class="auth-form" @onsubmit="LoginAsync" @onsubmit:preventDefault>
+                    <div>
+                        <label class="label" for="login-email">Email</label>
+                        <input class="field" id="login-email" type="email" autocomplete="email"
+                               inputmode="email" required @bind="loginEmail" />
+                    </div>
+                    <div>
+                        <label class="label" for="login-password">Password</label>
+                        <input class="field" id="login-password" type="password"
+                               autocomplete="current-password" required @bind="loginPassword" />
+                    </div>
+                    <button type="submit" class="btn btn-gold w-full py-3 text-sm" disabled="@busy">
+                        @(busy ? "Opening the gate…" : "Sign In")
+                    </button>
+                    <p class="text-center text-[11px] text-mist-faint">
+                        New here?
+                        <button type="button" class="auth-inline-link" @onclick='() => SetTab("register")'>Create an account</button>
+                    </p>
+                </form>
+            }
+            else
+            {
+                <form class="auth-form" @onsubmit="RegisterAsync" @onsubmit:preventDefault>
+                    <div>
+                        <label class="label" for="register-name">Cultivator name</label>
+                        <input class="field" id="register-name" type="text" maxlength="60"
+                               autocomplete="nickname" required @bind="regName" />
+                    </div>
+                    <div>
+                        <label class="label" for="register-email">Email</label>
+                        <input class="field" id="register-email" type="email" maxlength="150"
+                               autocomplete="email" inputmode="email" required @bind="regEmail" />
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="label" for="register-password">Password</label>
+                            <input class="field" id="register-password" type="password"
+                                   autocomplete="new-password" minlength="8" required @bind="regPassword" />
+                        </div>
+                        <div>
+                            <label class="label" for="register-confirm">Confirm</label>
+                            <input class="field" id="register-confirm" type="password"
+                                   autocomplete="new-password" minlength="8" required @bind="regConfirm" />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-gold w-full py-3 text-sm" disabled="@busy">
+                        @(busy ? "Forging the account…" : "Create Account")
+                    </button>
+                    <p class="text-center text-[11px] text-mist-faint">
+                        Already a cultivator?
+                        <button type="button" class="auth-inline-link" @onclick='() => SetTab("login")'>Sign in</button>
+                    </p>
+                </form>
+            }
+
+            <p class="auth-legal">
+                18+ only. By continuing you confirm you are of legal age and agree to the
+                Terms of Service and Privacy Policy.
+            </p>
+        </div>
+    </div>
+}
+
+@if (showTos)
+{
+    <div class="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(30,20,8,.62)] p-3 backdrop-blur-sm sm:p-4"
+         role="dialog" aria-modal="true" aria-labelledby="tosTitle">
+        <div class="tos-card">
+            <div class="tos-head">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-[0.32em] text-gold">Before you enter</p>
+                        <h2 id="tosTitle" class="title-display mt-1.5 text-xl leading-tight text-mist sm:text-2xl">
+                            Terms of Service &amp; Disclaimer
+                        </h2>
+                        <p class="mt-1 text-[11px] text-mist-faint">
+                            Reign of Fortune Gaming Corporation · Effective 1 December 2026 · Version 1.0
+                        </p>
+                    </div>
+                    <div class="tos-badges">
+                        <span class="tos-badge">18+ only</span>
+                        <span class="tos-badge">PAGCOR regulated</span>
+                        <span class="tos-badge">Play responsibly</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tos-scroll" tabindex="0" aria-label="Terms of service text">
+                <TermsText />
+            </div>
+
+            <div class="tos-foot">
+                <p class="tos-fineprint">
+                    By selecting &ldquo;I Agree&rdquo;, you confirm that you are at least 18 years old, that you have read
+                    and understood these Terms, and that you accept them in full. If you do not agree, select
+                    &ldquo;Decline&rdquo; and leave the Platform.
+                </p>
+                <div class="mt-3 flex flex-col gap-2.5 sm:flex-row">
+                    <button type="button" class="btn btn-ghost flex-1 py-3 text-sm" @onclick="DeclineTerms">Decline</button>
+                    <button type="button" class="btn btn-gold flex-1 py-3 text-sm"
+                            disabled="@busy" @onclick="AcceptTermsAsync">
+                        @(busy ? "Recording consent…" : "I Agree — Enter the Realm")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool showAuth;
+    private bool showTos;
+    private bool busy;
+    private string authTab = "login";
+    private string? error;
+
+    private string loginEmail = "";
+    private string loginPassword = "";
+    private string regName = "";
+    private string regEmail = "";
+    private string regPassword = "";
+    private string regConfirm = "";
+
+    protected override void OnInitialized()
+    {
+        Music.Set("game/audio/landing_page.mp3", "Landing theme");
+        Session.Changed += HandleChanged;
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    private void SetTab(string tab)
+    {
+        authTab = tab;
+        error = null;
+    }
+
+    private void CloseAuth() => showAuth = false;
+
+    private void DeclineTerms()
+    {
+        showTos = false;
+        error = null;
+    }
+
+    private void EnterAsync()
+    {
+        if (!Session.IsAuthenticated)
+        {
+            showAuth = true;
+            return;
+        }
+        if (!Session.TermsAccepted)
+        {
+            showTos = true;
+            return;
+        }
+        Nav.NavigateTo("/menu");
+    }
+
+    private async Task LoginAsync()
+    {
+        error = null;
+        busy = true;
+        try
+        {
+            await Session.SignInAsync(loginEmail.Trim(), loginPassword);
+            showAuth = false;
+            loginPassword = "";
+            if (!Session.TermsAccepted)
+            {
+                showTos = true;
+            }
+            else
+            {
+                Nav.NavigateTo("/menu");
+            }
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RegisterAsync()
+    {
+        error = null;
+
+        if (regName.Trim().Length < 2)
+        {
+            error = "Enter a cultivator name of at least two characters.";
+            return;
+        }
+        if (regPassword.Length < 8)
+        {
+            error = "Use a password of at least eight characters.";
+            return;
+        }
+        if (regPassword != regConfirm)
+        {
+            error = "The two passwords do not match.";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await Session.SignUpAsync(regEmail.Trim(), regPassword, regName.Trim());
+            showAuth = false;
+            regPassword = "";
+            regConfirm = "";
+            if (!Session.TermsAccepted)
+            {
+                showTos = true;
+            }
+            else
+            {
+                Nav.NavigateTo("/menu");
+            }
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task AcceptTermsAsync()
+    {
+        error = null;
+        busy = true;
+        try
+        {
+            await Session.AcceptTermsAsync();
+            showTos = false;
+            Toasts.Success("Welcome, cultivator. The ledger is open.");
+            Nav.NavigateTo("/menu");
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= HandleChanged;
+    }
+}
