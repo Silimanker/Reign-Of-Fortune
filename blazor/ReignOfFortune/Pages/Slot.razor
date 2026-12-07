@@ -241,7 +241,7 @@ else
                                 @foreach (var r in recentRounds)
                                 {
                                     <li class="flex items-center gap-3 rounded-lg border border-line/70 bg-ink-2/70 px-3 py-2">
-                                        <img src="game/slot_machine_icons/dao_emblem.png" alt="" class="h-7 w-7 object-contain" />
+                                        <img src="/game/slot_machine_icons/dao_emblem.png" alt="" class="h-7 w-7 object-contain" />
                                         <span class="min-w-0 flex-1 truncate text-sm text-mist">@r.ModeName</span>
                                         <span class="num text-xs @(r.IsWin ? "text-jade" : "text-mist-faint")">
                                             @(r.IsWin ? "+" + Format.Compact(r.Payout) : "−" + Format.Compact(r.Stake))
@@ -379,7 +379,7 @@ else
         </div>
         <div class="tribulation-card">
             <p class="tribulation-kicker">The storm subsides</p>
-            <img src="game/slot_machine_icons/heavenly_tribulation.png" alt="" class="tribulation-seal" />
+            <img src="/game/slot_machine_icons/heavenly_tribulation.png" alt="" class="tribulation-seal" />
             <h2 id="featureOverlayTitle" class="tribulation-title">Heavenly <span>Tribulation</span></h2>
             <p class="tribulation-line">@featureOverlayText</p>
             <dl class="tribulation-stats">

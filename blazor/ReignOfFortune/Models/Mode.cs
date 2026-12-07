@@ -40,7 +40,7 @@ public sealed class Mode
 
     public string Art => $"/game/img/mode-{Slug}.jpg";
     public string Button => $"/game/buttons/{Slug}.png";
-    public string Music => $"game/audio/{Slug}.mp3";
+    public string Music => $"/game/audio/{Slug}.mp3";
 }
 
 public static class Modes

@@ -15,7 +15,7 @@ public sealed class SymbolDef
 
     public string IconUrl => string.IsNullOrEmpty(Icon)
         ? ""
-        : $"game/slot_machine_icons/{Icon}";
+        : $"/game/slot_machine_icons/{Icon}";
 
     public double PayAt(int index, double payScale, double topScale)
     {

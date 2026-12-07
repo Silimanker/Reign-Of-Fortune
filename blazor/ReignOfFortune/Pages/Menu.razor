@@ -62,7 +62,7 @@ else
             <div class="grid gap-6">
                 <NavLink href="play" class="panel frame-tile group relative flex min-h-[240px] flex-col justify-end overflow-hidden p-6 sm:p-8">
                     <div class="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(224,170,62,.24),transparent_65%)] transition duration-500 group-hover:scale-110"></div>
-                    <img src="game/slot_machine_icons/dao_emblem.png" alt="" aria-hidden="true"
+                    <img src="/game/slot_machine_icons/dao_emblem.png" alt="" aria-hidden="true"
                          class="tile-emblem hidden select-none pointer-events-none sm:block" />
                     <p class="relative text-[11px] font-semibold uppercase tracking-[0.34em] text-gold/85">Three trials await</p>
                     <h2 class="relative title-display mt-3 text-3xl leading-tight text-mist sm:text-4xl">Enter the Trials</h2>
@@ -133,7 +133,7 @@ else
                             @foreach (var round in recent)
                             {
                                 <li class="flex items-center gap-3 rounded-lg border border-line/70 bg-ink-2/70 px-3 py-2">
-                                    <img src="game/slot_machine_icons/dao_emblem.png" alt=""
+                                    <img src="/game/slot_machine_icons/dao_emblem.png" alt=""
                                          class="h-7 w-7 object-contain" />
                                     <span class="min-w-0 flex-1 truncate text-sm text-mist">@round.ModeName</span>
                                     <span class="num text-xs @(round.IsWin ? "text-jade" : "text-mist-faint")">
