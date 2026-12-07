@@ -25,3 +25,6 @@ node_modules/
 .idea/
 *.swp
 Thumbs.db
+
+# Local notes
+HANDOFF.md

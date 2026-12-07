@@ -128,10 +128,13 @@ create trigger rof_on_auth_user_created
 create or replace function public.rof_accept_terms()
 returns void
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
   update public.profiles
   set terms_accepted_at = coalesce(terms_accepted_at, now())
   where id = auth.uid();
@@ -141,11 +144,14 @@ $$;
 create or replace function public.rof_update_name(p_name text)
 returns void
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 begin
-  if length(trim(p_name)) < 2 then
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+  if p_name is null or length(trim(p_name)) < 2 then
     raise exception 'Enter a name of at least two characters.';
   end if;
   update public.profiles
@@ -161,7 +167,7 @@ create or replace function public.rof_topup(
 )
 returns numeric
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 declare
@@ -172,7 +178,7 @@ begin
   if uid is null then
     raise exception 'Not authenticated';
   end if;
-  if p_amount < 100 or p_amount > 100000 then
+  if p_amount is null or p_amount < 100 or p_amount > 100000 then
     raise exception 'Top-up must be between 100 and 100,000 Spirit Stones.';
   end if;
 
@@ -200,7 +206,7 @@ create or replace function public.rof_cashout(
 )
 returns numeric
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 declare
@@ -211,7 +217,7 @@ begin
   if uid is null then
     raise exception 'Not authenticated';
   end if;
-  if p_amount < 100 then
+  if p_amount is null or p_amount < 100 then
     raise exception 'Minimum cashout is 100.00 Spirit Stones.';
   end if;
 
@@ -251,16 +257,25 @@ create or replace function public.rof_record_spin(
 )
 returns numeric
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 declare
   uid uuid := auth.uid();
   new_balance numeric(12,2);
   entry jsonb;
+  entry_amount numeric(12,2);
+  entry_kind text;
+  net_delta numeric(12,2) := 0;
 begin
   if uid is null then
     raise exception 'Not authenticated';
+  end if;
+  if p_stake is null or p_stake <= 0 then
+    raise exception 'Stake must be greater than zero.';
+  end if;
+  if p_payout is null or p_payout < 0 then
+    raise exception 'Invalid payout amount.';
   end if;
 
   select spirit_stones into new_balance
@@ -275,18 +290,39 @@ begin
 
   for entry in select * from jsonb_array_elements(coalesce(p_entries, '[]'::jsonb))
   loop
-    new_balance := new_balance + coalesce((entry->>'amount')::numeric, 0);
+    entry_kind := entry->>'kind';
+    if entry_kind not in ('stake', 'win', 'bonus') then
+      raise exception 'Invalid ledger entry kind.';
+    end if;
+
+    entry_amount := coalesce((entry->>'amount')::numeric, 0);
+    if entry_kind = 'stake' and entry_amount <> -p_stake then
+      raise exception 'Stake ledger entry mismatch.';
+    end if;
+    if entry_kind in ('win', 'bonus') and entry_amount < 0 then
+      raise exception 'Win ledger entry cannot be negative.';
+    end if;
+
+    net_delta := net_delta + entry_amount;
+    new_balance := new_balance + entry_amount;
     insert into public.ledger_entries
       (user_id, kind, status, amount, balance_after, note)
     values (
       uid,
-      entry->>'kind',
+      entry_kind,
       coalesce(entry->>'status', 'done'),
-      coalesce((entry->>'amount')::numeric, 0),
+      entry_amount,
       new_balance,
-      coalesce(entry->>'note', '')
+      left(coalesce(entry->>'note', ''), 200)
     );
   end loop;
+
+  if net_delta <> (p_payout - p_stake) then
+    raise exception 'Ledger entries do not reconcile with spin totals.';
+  end if;
+  if new_balance < 0 then
+    raise exception 'Balance cannot be negative.';
+  end if;
 
   update public.profiles
   set spirit_stones = new_balance,
@@ -312,7 +348,7 @@ $$;
 create or replace function public.rof_reset()
 returns numeric
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 declare
@@ -355,9 +391,12 @@ end;
 $$;
 
 grant usage on schema public to anon, authenticated;
-grant select, insert, update on public.profiles to authenticated;
-grant select, insert on public.ledger_entries to authenticated;
-grant select, insert on public.game_rounds to authenticated;
+grant select on public.profiles to authenticated;
+revoke insert, update on public.profiles from authenticated;
+grant select on public.ledger_entries to authenticated;
+revoke insert on public.ledger_entries from authenticated;
+grant select on public.game_rounds to authenticated;
+revoke insert on public.game_rounds from authenticated;
 grant execute on function public.rof_accept_terms() to authenticated;
 grant execute on function public.rof_update_name(text) to authenticated;
 grant execute on function public.rof_topup(numeric, text, text) to authenticated;
