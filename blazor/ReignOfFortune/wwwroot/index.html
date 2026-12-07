@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en-ph">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reign of Fortune</title>
+    <base href="/" />
+    <meta name="theme-color" content="#f0e5cd" />
+    <meta name="description" content="Reign of Fortune — a xianxia scatter-pay slot. Eight or more of a kind pay anywhere on the 6×5 grid." />
+    <link rel="preload" id="webassembly" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" href="game/slot_machine_icons/dao_emblem.png" />
+    <link href="ReignOfFortune.styles.css" rel="stylesheet" />
+    <script type="importmap"></script>
+    <style>
+        .rof-boot {
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            background: #17120b;
+            color: #e8d9b5;
+            font-family: Outfit, system-ui, sans-serif;
+        }
+
+        .rof-boot-seal {
+            width: 4rem;
+            height: 4rem;
+            border-radius: 999px;
+            border: 1px solid rgba(224, 170, 62, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+            color: #e0aa3e;
+            animation: rof-pulse 1.8s ease-in-out infinite;
+        }
+
+        .rof-boot-text {
+            font-size: 0.72rem;
+            letter-spacing: 0.32em;
+            text-transform: uppercase;
+            color: #9b8f76;
+        }
+
+        @keyframes rof-pulse {
+            0%, 100% { opacity: 0.55; transform: scale(0.96); }
+            50% { opacity: 1; transform: scale(1.04); }
+        }
+
+        #blazor-error-ui {
+            display: none;
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1000;
+            padding: 0.65rem 1.25rem;
+            background: #2b1815;
+            color: #f4d9d0;
+            border-top: 1px solid rgba(224, 100, 80, 0.45);
+            font-size: 0.85rem;
+            box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        #blazor-error-ui .dismiss {
+            cursor: pointer;
+            position: absolute;
+            right: 1rem;
+            top: 0.55rem;
+        }
+    </style>
+</head>
+
+<body class="min-h-[100dvh] antialiased">
+    <div id="app">
+        <div class="rof-boot">
+            <div class="rof-boot-seal">命</div>
+            <p class="rof-boot-text">Summoning the realm</p>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">&times;</span>
+    </div>
+
+    <script src="js/audio.js"></script>
+    <script src="js/sfx.js"></script>
+    <script src="js/rof-audio.js"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

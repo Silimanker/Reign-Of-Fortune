@@ -1,0 +1,32 @@
+@inject ToastService Toasts
+@implements IDisposable
+
+@if (Toasts.Toasts.Count > 0)
+{
+    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4 sm:items-end sm:p-6"
+         aria-live="polite">
+        @foreach (var toast in Toasts.Toasts)
+        {
+            <div class="result-pop pointer-events-auto flex max-w-md items-start gap-3 rounded-xl border border-line bg-ink-3 px-4 py-3 shadow-2xl">
+                <span class="mt-1 h-2 w-2 shrink-0 rounded-full @(toast.IsError ? "bg-ember" : "bg-jade")"></span>
+                <p class="text-sm leading-snug text-mist">@toast.Message</p>
+                <button type="button" class="ml-2 text-mist-faint hover:text-mist"
+                        @onclick="() => Toasts.Dismiss(toast.Id)" aria-label="Dismiss">&times;</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Toasts.Changed += HandleChanged;
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Toasts.Changed -= HandleChanged;
+    }
+}
