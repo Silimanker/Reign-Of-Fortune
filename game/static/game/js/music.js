@@ -58,6 +58,7 @@
   var muted = prefs.musicMuted;
   var started = false;
   var armed = false;
+  var policyMuted = false;
   var lastSaved = 0;
 
   function readPosition() {
@@ -81,17 +82,21 @@
   }
 
   function paint() {
+    var waiting = policyMuted && !muted;
     dock.classList.toggle("is-muted", muted);
+    dock.classList.toggle("is-waiting", waiting);
     toggle.setAttribute("aria-pressed", muted ? "true" : "false");
-    toggle.setAttribute("aria-label", (muted ? "Unmute " : "Mute ") + track);
-    toggle.title = (muted ? "Unmute " : "Mute ") + track;
-    if (label) label.textContent = muted ? "Muted" : "Music";
+    toggle.setAttribute("aria-label",
+      muted ? "Unmute " + track : waiting ? "Start " + track : "Mute " + track);
+    toggle.title = muted ? "Unmute " + track
+      : waiting ? "Click or tap to start " + track : "Mute " + track;
+    if (label) label.textContent = muted ? "Muted" : waiting ? "Tap for music" : "Music";
   }
 
   function attempt() {
-
     if (document.visibilityState === "hidden") return;
     if (storageGet(OWNER_KEY) !== token) claim();
+    if (muted) return;
     if (!audio.paused) {
       started = true;
       return;
@@ -101,6 +106,21 @@
       promise.then(function () {
         started = true;
       }).catch(function () {
+        if (policyMuted) {
+          arm();
+          return;
+        }
+        policyMuted = true;
+        audio.muted = true;
+        paint();
+        var retry = audio.play();
+        if (retry && typeof retry.catch === "function") {
+          retry.catch(function () {
+            policyMuted = false;
+            audio.muted = false;
+            paint();
+          });
+        }
         arm();
       });
     } else {
@@ -108,14 +128,33 @@
     }
   }
 
+  var gestureEvents = ["pointerdown", "keydown", "touchstart"];
+
+  function removeGesture() {
+    if (!armed) return;
+    armed = false;
+    gestureEvents.forEach(function (eventName) {
+      window.removeEventListener(eventName, unlock);
+    });
+  }
+
+  function unlock(event) {
+    if (event.target && event.target.closest
+        && event.target.closest("[data-music-toggle]")) return;
+    removeGesture();
+    if (policyMuted) {
+      policyMuted = false;
+      audio.muted = false;
+      paint();
+    }
+    attempt();
+  }
+
   function arm() {
     if (armed) return;
     armed = true;
-    ["pointerdown", "keydown", "touchstart"].forEach(function (eventName) {
-      window.addEventListener(eventName, function once() {
-        window.removeEventListener(eventName, once);
-        attempt();
-      }, { passive: true });
+    gestureEvents.forEach(function (eventName) {
+      window.addEventListener(eventName, unlock, { passive: true });
     });
   }
 
@@ -199,11 +238,14 @@
   });
 
   toggle.addEventListener("click", function () {
+    var nextMuted = policyMuted ? false : !muted;
     prefs = window.ROF_AUDIO
-      ? window.ROF_AUDIO.write({ musicMuted: !muted })
-      : { musicMuted: !muted, musicVolume: audio.volume };
+      ? window.ROF_AUDIO.write({ musicMuted: nextMuted })
+      : { musicMuted: nextMuted, musicVolume: audio.volume };
     muted = prefs.musicMuted;
+    policyMuted = false;
     audio.muted = muted;
+    removeGesture();
     paint();
     if (!muted) attempt();
   });
