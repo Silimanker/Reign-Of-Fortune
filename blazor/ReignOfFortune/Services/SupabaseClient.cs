@@ -159,7 +159,6 @@ public sealed class SupabaseClient
             }
             catch
             {
-                // Local sign-out still proceeds when the network is unavailable.
             }
         }
         await ClearLocalAsync();

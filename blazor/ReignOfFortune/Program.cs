@@ -25,7 +25,6 @@ try
 }
 catch
 {
-    // A missing or expired session simply starts signed out.
 }
 
 await host.RunAsync();
