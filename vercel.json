@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["syd1"],
-  "functions": {
-    "reign/wsgi.py": {
-      "maxDuration": 60
-    }
-  }
+  "buildCommand": "bash build.sh",
+  "outputDirectory": "publish/wwwroot",
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "/.*", "dest": "/index.html" }
+  ]
 }

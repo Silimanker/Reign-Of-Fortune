@@ -14,6 +14,9 @@ venv/
 # Build output
 staticfiles/
 .vercel/
+publish/
+blazor/**/bin/
+blazor/**/obj/
 
 # Node / Tailwind
 node_modules/

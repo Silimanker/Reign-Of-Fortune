@@ -1,12 +1,24 @@
 # Reign of Fortune
 
-A xianxia-themed **scatter-pay slot** prototype built with **Django + Tailwind CSS**.
+A xianxia-themed **scatter-pay slot** built with **Blazor WebAssembly + Tailwind CSS + Supabase** (Auth, Postgres, PostgREST, RLS).
 6&times;5 grid, pay-anywhere wins, cascades and the Heavenly Tribulation free-spin bonus.
 
 > Prototype for client review. The wallet and payment screens simulate real
 > deposits and withdrawals; no external gateway is contacted.
 
-## Requirements
+## Requirements (Blazor WASM)
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Supabase project (configured in `blazor/ReignOfFortune/wwwroot/appsettings.json` with the public publishable key; RLS enforces access control)
+
+## Run it (Blazor WASM)
+
+```powershell
+cd "C:\Users\Surface\Documents\App Dev\Reign of Fortune"
+dotnet run --project blazor/ReignOfFortune
+```
+
+## Legacy Django Prototype (Reference Only)
 
 - Python 3.11+ (tested on 3.14)
 - Node 20+ (only needed to rebuild the CSS)
