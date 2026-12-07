@@ -169,7 +169,7 @@ else
 
     protected override void OnInitialized()
     {
-        Music.Set("game/audio/landing_page.mp3", "Top Up");
+        Music.Clear();
         Session.Changed += HandleChanged;
 
         if (!Session.IsAuthenticated)

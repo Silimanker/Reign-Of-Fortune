@@ -228,7 +228,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        Music.Set("game/audio/landing_page.mp3", "Wallet");
+        Music.Clear();
         Session.Changed += HandleChanged;
 
         if (!Session.IsAuthenticated)
