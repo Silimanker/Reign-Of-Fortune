@@ -409,11 +409,14 @@ else
     private static readonly int[] BetaCounts = { 4, 5, 6, 8, 10, 12, 15, 20, 30 };
     private static readonly IReadOnlyDictionary<string, int> PopupTiers = new Dictionary<string, int>
     {
-        ["demon_core"] = 1,
-        ["talisman"] = 2,
-        ["immortal_pill"] = 3,
-        ["flying_sword"] = 4,
-        ["phoenix_feather"] = 5,
+        ["spirit_leaf"] = 1,
+        ["gathering_flower"] = 2,
+        ["jade_bamboo"] = 3,
+        ["demon_core"] = 4,
+        ["talisman"] = 5,
+        ["immortal_pill"] = 6,
+        ["flying_sword"] = 7,
+        ["phoenix_feather"] = 8,
     };
 
     private sealed class GridCell
@@ -887,8 +890,8 @@ else
         if (!silent)
         {
             featureOverlayOpen = true;
-            _ = Audio.ThunderAsync();
         }
+        _ = Audio.ThunderAsync();
     }
 
     private void BuildEventAlerts(SpinResult data)
@@ -964,6 +967,15 @@ else
 
         popupAmount = data.Payout;
         popupVisible = true;
+
+        if (bestLine is not null)
+        {
+            _ = Audio.PopupAsync(bestLine.Key);
+        }
+        else if (data.Feature is not null || data.Scatters >= Symbols.ScatterMin)
+        {
+            _ = Audio.ThunderAsync();
+        }
 
         popupCts?.Cancel();
         popupCts = new CancellationTokenSource();

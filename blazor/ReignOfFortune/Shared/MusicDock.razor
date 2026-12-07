@@ -2,41 +2,44 @@
 @inject AudioInterop Audio
 @implements IDisposable
 
-<div class="music-dock" data-music data-track="@Music.Label">
-    <audio data-music-audio src="@Music.Src" loop preload="auto"></audio>
+@if (!string.IsNullOrEmpty(Music.Src))
+{
+    <div class="music-dock" data-music data-track="@Music.Label">
+        <audio data-music-audio src="@Music.Src" loop preload="auto"></audio>
 
-    <button type="button" class="music-toggle" data-music-toggle
-            aria-pressed="false" aria-label="Mute music" title="Mute music">
-        <svg data-music-on viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 9v6h4l5 4V5L8 9H4Z" />
-            <path d="M16.5 8.5a5 5 0 0 1 0 7" />
-            <path d="M19 6a8.5 8.5 0 0 1 0 12" />
-        </svg>
-        <svg data-music-off viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 9v6h4l5 4V5L8 9H4Z" />
-            <path d="m16 9 5 6M21 9l-5 6" />
-        </svg>
-        <span class="music-toggle-label" data-music-label>Music</span>
-    </button>
+        <button type="button" class="music-toggle" data-music-toggle
+                aria-pressed="false" aria-label="Mute music" title="Mute music">
+            <svg data-music-on viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+                <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+                <path d="M19 6a8.5 8.5 0 0 1 0 12" />
+            </svg>
+            <svg data-music-off viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+                <path d="m16 9 5 6M21 9l-5 6" />
+            </svg>
+            <span class="music-toggle-label" data-music-label>Music</span>
+        </button>
 
-    <button type="button" class="music-toggle" data-sfx-toggle
-            aria-pressed="false" aria-label="Mute sound effects" title="Mute sound effects">
-        <svg data-sfx-on viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
-            <circle cx="12" cy="12" r="2.6" />
-        </svg>
-        <svg data-sfx-off viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
-            <circle cx="12" cy="12" r="2.6" />
-            <path d="m4 4 16 16" />
-        </svg>
-        <span class="music-toggle-label" data-sfx-label>SFX</span>
-    </button>
-</div>
+        <button type="button" class="music-toggle" data-sfx-toggle
+                aria-pressed="false" aria-label="Mute sound effects" title="Mute sound effects">
+            <svg data-sfx-on viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+                <circle cx="12" cy="12" r="2.6" />
+            </svg>
+            <svg data-sfx-off viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+                <circle cx="12" cy="12" r="2.6" />
+                <path d="m4 4 16 16" />
+            </svg>
+            <span class="music-toggle-label" data-sfx-label>SFX</span>
+        </button>
+    </div>
+}
 
 @code {
     private string _lastTrack = "";

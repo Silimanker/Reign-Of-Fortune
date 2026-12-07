@@ -72,6 +72,9 @@ public sealed class AudioInterop
 
     public async Task ThunderAsync() => await SafeAsync("ROF_SFX.thunder");
 
+    public async Task PopupAsync(string key) =>
+        await SafeAsync("ROF_SFX.popup", key);
+
     public async Task InvokeAsync(string key) =>
         await SafeAsync("ROF_SFX.invoke", key);
 

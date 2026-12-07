@@ -151,6 +151,70 @@
     tone(110, 0.5, "sawtooth", 0.04, 0.02, 58);
   }
 
+  function popup(key) {
+    switch (String(key || "")) {
+      case "spirit_leaf":
+        // Leafy rustle + airy chime
+        noise(0.14, 0.14, "bandpass", 2600, 1.8, 0);
+        noise(0.18, 0.11, "bandpass", 3600, 2.2, 0.07);
+        tone(880, 0.20, "sine", 0.06, 0.03, 1046.5);
+        break;
+      case "gathering_flower":
+        // Blooming floral arpeggio
+        tone(523.25, 0.18, "sine", 0.08, 0);
+        tone(659.25, 0.18, "sine", 0.08, 0.06);
+        tone(783.99, 0.22, "triangle", 0.07, 0.12);
+        tone(1046.50, 0.28, "sine", 0.06, 0.18);
+        break;
+      case "jade_bamboo":
+        // Hollow bamboo woodblock knocks
+        tone(420, 0.09, "triangle", 0.14, 0, 260);
+        noise(0.03, 0.08, "bandpass", 1400, 2.5, 0);
+        tone(630, 0.11, "triangle", 0.12, 0.09, 390);
+        noise(0.03, 0.07, "bandpass", 1800, 2.5, 0.09);
+        break;
+      case "demon_core":
+        // Dark resonant pulse
+        tone(110, 0.34, "sawtooth", 0.09, 0, 58);
+        tone(55, 0.42, "sine", 0.15, 0.02, 42);
+        noise(0.18, 0.12, "lowpass", 520, 1.5, 0);
+        break;
+      case "talisman":
+        // Crisp paper snap + mystic seal chime
+        noise(0.06, 0.18, "highpass", 3200, 1.2, 0);
+        tone(987.77, 0.26, "sine", 0.09, 0.03);
+        tone(1479.98, 0.32, "triangle", 0.05, 0.07);
+        break;
+      case "immortal_pill":
+        // Shimmering alchemical crystal chord
+        tone(587.33, 0.32, "sine", 0.08, 0);
+        tone(880.00, 0.34, "sine", 0.07, 0.04);
+        tone(1174.66, 0.36, "triangle", 0.06, 0.08);
+        tone(1760.00, 0.38, "sine", 0.05, 0.12);
+        break;
+      case "flying_sword":
+        // Metallic blade unsheathe + ring
+        noise(0.16, 0.16, "bandpass", 4200, 3.0, 0);
+        tone(1318.51, 0.28, "sawtooth", 0.05, 0.02, 1760);
+        tone(1975.53, 0.36, "sine", 0.08, 0.04);
+        break;
+      case "phoenix_feather":
+        // Soaring phoenix caw + radiant flare
+        tone(880, 0.22, "sawtooth", 0.07, 0, 1520);
+        tone(1520, 0.28, "triangle", 0.09, 0.18, 740);
+        tone(1046.5, 0.35, "sine", 0.08, 0.08, 1318.5);
+        noise(0.24, 0.10, "bandpass", 2800, 1.4, 0.05);
+        break;
+      case "dao_emblem":
+      case "heavenly_tribulation":
+        thunder();
+        break;
+      default:
+        preview();
+        break;
+    }
+  }
+
   function preview() {
     audio();
     tone(523.25, 0.16, "sine", 0.10, 0);
@@ -216,6 +280,7 @@
     lock: lock,
     match: match,
     thunder: thunder,
+    popup: popup,
     preview: preview,
     setMuted: setMuted,
     unlock: audio

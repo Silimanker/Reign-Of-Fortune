@@ -36,8 +36,8 @@ public static class Symbols
 
     private static readonly (string Key, double Weight)[] RoyalShape =
     {
-        ("royal_j", 30.0), ("royal_q", 28.0),
-        ("royal_k", 26.0), ("royal_a", 24.0),
+        ("royal_j", 30.0), ("royal_k", 28.0),
+        ("royal_q", 26.0), ("royal_a", 24.0),
     };
 
     private static readonly (string Key, double Weight)[] LadderShape =
@@ -50,18 +50,18 @@ public static class Symbols
 
     public static readonly SymbolDef[] Royals =
     {
-        new() { Key = "royal_j", Name = "J Tile", Tier = TierRoyal, Color = "#737b8c",
+        new() { Key = "royal_j", Name = "1 Spirit Stone", Tier = TierRoyal, Color = "#737b8c",
                 Pays = new[] { 0.4, 1.0, 2.5 }, Icon = "j.png",
-                Note = "The lowest hand on the mountain." },
-        new() { Key = "royal_q", Name = "Q Tile", Tier = TierRoyal, Color = "#8a93a6",
-                Pays = new[] { 0.5, 1.2, 3.0 }, Icon = "q.png",
-                Note = "A queen's favour, at a queen's price." },
-        new() { Key = "royal_k", Name = "K Tile", Tier = TierRoyal, Color = "#a2a9b7",
-                Pays = new[] { 0.6, 1.5, 4.0 }, Icon = "k.png",
-                Note = "Kings pay, but they are seldom seen in force." },
-        new() { Key = "royal_a", Name = "A Tile", Tier = TierRoyal, Color = "#c8cfdb",
+                Note = "A single rough-cut Spirit Stone." },
+        new() { Key = "royal_k", Name = "2 Spirit Stones", Tier = TierRoyal, Color = "#8a93a6",
+                Pays = new[] { 0.5, 1.2, 3.0 }, Icon = "k.png",
+                Note = "A pair of Spirit Stones." },
+        new() { Key = "royal_q", Name = "3 Spirit Stones", Tier = TierRoyal, Color = "#a2a9b7",
+                Pays = new[] { 0.6, 1.5, 4.0 }, Icon = "q.png",
+                Note = "Three Spirit Stones bound in Qi." },
+        new() { Key = "royal_a", Name = "4 Spirit Stones", Tier = TierRoyal, Color = "#c8cfdb",
                 Pays = new[] { 0.8, 2.0, 5.0 }, Icon = "a.png",
-                Note = "The strongest of the four J-A tiles." },
+                Note = "Four Spirit Stones — the highest of the stone tiles." },
     };
 
     public static readonly SymbolDef[] Ladder =

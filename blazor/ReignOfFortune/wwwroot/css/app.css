@@ -1972,6 +1972,18 @@
   text-align: right;
   text-transform: uppercase;
 }
+.win-popup--spirit_leaf {
+  --popup-accent: #155e46;
+  --popup-glow: rgba(21, 94, 70, 0.42);
+}
+.win-popup--gathering_flower {
+  --popup-accent: #1a6b51;
+  --popup-glow: rgba(26, 107, 81, 0.44);
+}
+.win-popup--jade_bamboo {
+  --popup-accent: #1f785c;
+  --popup-glow: rgba(31, 120, 92, 0.46);
+}
 .win-popup--demon_core {
   --popup-accent: #a33a26;
   --popup-glow: rgba(163, 58, 38, 0.46);

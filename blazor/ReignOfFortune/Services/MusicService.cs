@@ -17,4 +17,6 @@ public sealed class MusicService
         Label = label;
         Changed?.Invoke();
     }
+
+    public void Clear() => Set("", "");
 }

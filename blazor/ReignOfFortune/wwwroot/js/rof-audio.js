@@ -39,6 +39,14 @@
     var el = audio();
     if (!el) return;
 
+    if (!currentSrc) {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+      refresh();
+      return;
+    }
+
     if (el.getAttribute("src") !== currentSrc) {
       el.setAttribute("src", currentSrc);
       el.load();
